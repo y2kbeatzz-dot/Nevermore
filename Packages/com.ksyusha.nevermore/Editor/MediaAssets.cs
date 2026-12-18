@@ -41,7 +41,7 @@ namespace Nevermore {
   }
   internal static Texture2D Frame(PanelStyle style,double time,bool animate){
    if(!style.wallpaperEnabled||string.IsNullOrWhiteSpace(style.wallpaper))return null;
-   string key=style.wallpaper+"|"+style.background+"|"+style.gradient+"|"+style.accent+"|"+style.brightness+"|"+style.contrast+"|"+style.saturation+"|"+style.blur+"|"+style.wallTint;
+   string key=style.wallpaper+"|"+style.background+"|"+style.gradient+"|"+style.accent+"|"+style.brightness+"|"+style.contrast+"|"+style.saturation+"|"+style.blur+"|"+style.wallTint+"|"+Store.Data.lowMemory;
    if(!Clips.TryGetValue(key,out var clip)){
     if(Clips.Count>=16)ClearClips();
     try{clip=Load(style);Clips[key]=clip;}catch(Exception e){Debug.LogWarning("Nevermore wallpaper: "+e.Message);Clips[key]=new Clip();return null;}
@@ -99,7 +99,7 @@ namespace Nevermore {
    if(radius>0){var copy=(Color32[])pixels.Clone();for(int y=0;y<h;y++)for(int x=0;x<w;x++){
     Color sum=Color.clear;int count=0;for(int dy=-radius;dy<=radius;dy+=radius)for(int dx=-radius;dx<=radius;dx+=radius){sum+=(Color)copy[Mathf.Clamp(y+dy,0,h-1)*w+Mathf.Clamp(x+dx,0,w-1)];count++;}
     pixels[y*w+x]=sum/count;}}
-   tex.SetPixels32(pixels);tex.Apply(false,true);tex.filterMode=FilterMode.Bilinear;
+   tex.SetPixels32(pixels);tex.Apply(false,false);tex.filterMode=FilterMode.Bilinear;
   }
   internal static void ClearClips(){foreach(var c in Clips.Values)foreach(var t in c.Frames)if(t)UnityEngine.Object.DestroyImmediate(t);Clips.Clear();}
   internal static void Clear(){ClearClips();foreach(var t in Icons.Values)if(t)UnityEngine.Object.DestroyImmediate(t);Icons.Clear();}

@@ -5,7 +5,7 @@ using UnityEngine;
 using UnityEngine.UIElements;
 namespace Nevermore {
  internal static class PanelEffects {
-  struct Particle {internal Rect rect;internal string icon;internal Color tint;}
+  internal struct Particle {internal Rect rect;internal string icon;internal Color tint;}
   static readonly Dictionary<int,List<Vector2>> Pointers=new Dictionary<int,List<Vector2>>();
   internal static void Pointer(EditorWindow window,Vector2 point){
    if(!window)return;int id=window.GetInstanceID();if(!Pointers.TryGetValue(id,out var path)){path=new List<Vector2>(16);Pointers[id]=path;}if(path.Count==0||Vector2.Distance(path[path.Count-1],point)>3){path.Add(point);if(path.Count>16)path.RemoveAt(0);}
@@ -15,8 +15,8 @@ namespace Nevermore {
    switch(effect){case "Snow":return "Snowflake";case "Floating Hearts":return "Broken Heart";case "Rose Petals":return "Black Rose";case "Falling Skulls":return "Skull";case "Flying Bats":return "Bat";case "Floating Stars":case "Sparkles":return "Star";case "Floating Feathers":return "Feather";case "Purple Embers":return "Blood Drop";case "Cursor Trail":return "Star";default:return "";}
   }
   static bool Active(PanelStyle p,EditorWindow w)=>p.effectsEnabled&&p.effect!="None"&&!Store.Data.lowMemory&&!Store.Data.reducedMotion&&(!Store.Data.pauseInactive||EditorWindow.focusedWindow==w||EditorWindow.mouseOverWindow==w)&&(!Store.Data.pausePlay||!EditorApplication.isPlayingOrWillChangePlaymode)&&!BuildPipeline.isBuildingPlayer;
-  static IEnumerable<Particle> Particles(Rect bounds,PanelStyle p,EditorWindow window){
-   if(!Active(p,window))yield break;float time=(float)(EditorApplication.timeSinceStartup%10000)*Mathf.Max(.1f,p.effectSpeed);Color tint=Theme.Read(p.effectColor,Theme.Read(p.accent,Color.magenta));tint.a=Mathf.Clamp01(p.effectOpacity);
+  internal static IEnumerable<Particle> Particles(Rect bounds,PanelStyle p,EditorWindow window,double? sampleTime=null,bool allowFrozen=false){
+   if(!allowFrozen&&!Active(p,window))yield break;float time=(float)((sampleTime??EditorApplication.timeSinceStartup)%10000)*Mathf.Max(.1f,p.effectSpeed);Color tint=Theme.Read(p.effectColor,Theme.Read(p.accent,Color.magenta));tint.a=Mathf.Clamp01(p.effectOpacity);
    if(p.effect=="Cursor Trail"){if(window&&Pointers.TryGetValue(window.GetInstanceID(),out var path))for(int i=0;i<path.Count;i++){var c=tint;c.a*=i/(float)path.Count;float size=8*p.effectSize;yield return new Particle{rect=new Rect(path[i].x-size/2,path[i].y-size/2,size,size),icon="Star",tint=c};}yield break;}
    if(p.effect=="Animated Gradient"||p.effect=="RGB Lighting"||p.effect=="Glowing Border"){
     if(p.effect=="RGB Lighting")tint=Color.HSVToRGB(Mathf.Repeat(time*.12f,1),.8f,.9f);tint.a=Mathf.Clamp01(p.effectOpacity)*.45f;

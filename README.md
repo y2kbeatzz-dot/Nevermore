@@ -2,7 +2,7 @@
 
 Free, original Gothic / emo customization for actual Unity Editor workspaces. Created by **Ksyusha (Ксюша)**.
 
-## 0.2.0 beta 1 — Workspace overhaul
+## 0.2.0 beta 6 — Workspace overhaul
 
 This is an experimental beta for Unity 2022.3.x on macOS Apple Silicon and Windows. The package build verifies the VPM archive, metadata, original artwork geometry, and the editor-only assembly. It **does not compile Unity or verify visual behavior**.
 
@@ -12,24 +12,24 @@ Add this VPM listing once:
 
     https://raw.githubusercontent.com/y2kbeatzz-dot/Nevermore/vpm/index.json
 
-In ALCOM: **Settings → Packages → Show Prerelease Packages**. Open Manage Project, refresh packages, and select Nevermore — Gothic Editor 0.2.0-beta.1. Enable the Nevermore repository in Package Filters if it is hidden. Open Unity and select **Tools → Nevermore → Theme Studio**.
+In ALCOM: **Settings → Packages → Show Prerelease Packages**. Open Manage Project, refresh packages, and select Nevermore — Gothic Editor 0.2.0-beta.6. Enable the Nevermore repository in Package Filters if it is hidden. Open Unity and select **Tools → Nevermore → Theme Studio**.
 
 ### What changed
 
 - Select an actual panel in Panel Customization or RGB Color Studio. Turn off Inherit Global Theme to give it independent colors; edits notify the editor immediately.
-- UI Toolkit adapter styles visible child controls and structural surfaces, attaches a non-picking background layer beneath real window content, and restores every changed inline style when disabled.
-- Unity 2022.3-scoped IMGUI adapter discovers supported native window handlers and known editor background GUIStyles, draws wallpaper before the original editor GUI, then restores the original GUIStyle states in a finally block. This replaces persistent global skin mutations.
+- Inspector and compatible UI Toolkit windows receive background textures on actual scroll viewports and structural elements. No injected foreground layers.
+- Native Unity 2022.3 Hierarchy and Project tree controllers receive independent scroll-view background styles. Project grid and Console background styles receive reversible textures in every style state, including Retina. No native GUI handler replacement.
 - 42 coordinated theme palettes, icon/accent combinations, optional original geometric backgrounds and effect presets.
 - 240 distinct SVG geometry files: 80 base drawings and 160 two-symbol compositions. Colors can be assigned independently; import original PNG/JPG icons and folders of icons.
 - Hierarchy and Project icon overlays, type rules, inherited folder rules, individual object/asset marks, inspector header badges and context-menu icon picker. Does not change actual scene object or asset icons.
 - Per-panel PNG/JPEG/GIF wallpaper and image-sequence selection. Opacity, zoom, positioning, rotation, tint, fit, contrast, saturation, brightness, limited blur, sequence/GIF speed, slideshow interval.
 - Per-panel particle/effect settings, optional motion reduction, adjustable FPS, inactive-window pause, play-mode/build pause and bounded texture caching.
 - Complete workspace preset capture, duplication, rename, deletion, undo/redo for palette changes, JSON settings exchange and portable ZIP themes with associated artwork.
-- Diagnostics report attached windows, structural surfaces, controls, native handler count and loaded background images.
+- Particles are composited into the same background texture as color and wallpaper. Inactive windows retain a frozen frame; turn off inactive-window pause for continuous animation. Cursor trails are not supported by this adapter. Diagnostics report actual native tree, style and UI Toolkit target counts.
 
 ### Quirks and unsupported features
 
-Unity has mixed native/IMGUI and retained-mode surfaces. An attached layer or loaded image is **not proof** of visible recoloring or wallpaper. Test the actual Hierarchy, Inspector and Project window. Some native controls, drawn backgrounds, tab chrome, context menus, and editor-specific canvases may still ignore styles. The macOS menu bar, OS windows, actual Scene/Game camera pixels, and runtime game UI are outside scope. The Unity 2022.3 private HostView adapter is optional and may not attach on every patch version. Component badge availability depends on the inspector header callback. MP4 is not supported; GIF frames are capped (512×512, 24 frames) and sequences are bounded. SVG sources are included but custom bitmap imports require PNG/JPG. No separate filled/neon icon geometry modes or font override shipped yet. Themes include generated geometric artwork, not photo wallpapers.
+Unity has mixed native/IMGUI and retained-mode surfaces. An attached layer or loaded image is **not proof** of visible recoloring or wallpaper. Test the actual Hierarchy, Inspector and Project window. Some native controls, drawn backgrounds, tab chrome, context menus, and editor-specific canvases may still ignore styles. The macOS menu bar, OS windows, actual Scene/Game camera pixels, and runtime game UI are outside scope. The Unity 2022.3 native tree/style adapter is experimental and may not attach on every patch version. In particular, the VRChat SDK may paint opaque content over its own root background. Component badge availability depends on the inspector header callback. MP4 is not supported; GIF frames are capped (512×512, 24 frames) and sequences are bounded. SVG sources are included but custom bitmap imports require PNG/JPG. No separate filled/neon icon geometry modes or font override shipped yet. Themes include generated geometric artwork, not photo wallpapers.
 
 ### Recovery
 

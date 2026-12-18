@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.2.0-beta.6 — native backgrounds and particles
+
+- Use actual `TreeViewController.scrollViewStyle` instances in Hierarchy and Project, with reversible original style references.
+- Apply native Project grid/Console background textures to all GUI states and high-DPI variants; no GUI callback replacement.
+- Style actual Inspector scroll viewports, preserving original inline styles.
+- Composite colors, wallpaper transforms and particles into bounded CPU textures; no per-frame GPU readback or foreground overlays. Inactive animations freeze; cursor trails remain unsupported.
+- Fix stale version labels and report native attachment counts. Unity 2022.3.22f1 graphical verification and VRChat/ALCOM smoke tests still required.
+
 ## 0.2.0-beta.4
 
 - Restore wallpaper and color through native UI Toolkit root background properties only; no overlays, child style mutation or IMGUI handler replacement.

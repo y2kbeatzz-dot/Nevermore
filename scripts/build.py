@@ -36,7 +36,7 @@ with zipfile.ZipFile(archive) as z:
     assert len(geometry) >= 240, f"Only {len(geometry)} distinct vector geometries"
     source = z.read("Editor/Themes.cs").decode()
     assert len(re.findall(r'new Theme \{name=', source)) >= 42
-    for file in ("WorkspaceSettings.cs", "ScopedIMGUI.cs", "UiToolkitStyling.cs", "MediaAssets.cs", "PanelEffects.cs", "ThemeBundle.cs", "EditorStyling.cs", "Studio.cs"):
+    for file in ("Backdrop.cs", "WorkspaceSettings.cs", "ScopedIMGUI.cs", "UiToolkitStyling.cs", "MediaAssets.cs", "PanelEffects.cs", "ThemeBundle.cs", "EditorStyling.cs", "Studio.cs"):
         assert "Editor/" + file in z.namelist()
         assert "Editor/" + file + ".meta" in z.namelist()
     print(f"Verified {len(geometry)} distinct vector drawings and 42+ theme palettes")
