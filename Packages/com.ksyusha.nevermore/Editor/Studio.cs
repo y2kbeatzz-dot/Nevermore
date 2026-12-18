@@ -9,7 +9,8 @@ namespace Nevermore {
   static readonly string[] Pages={"Dashboard","Theme Library","Make Your Own Theme","Panel Customization","RGB Color Studio","Wallpaper Library","Icon Library","Icon Assignments","Particles & Effects","Performance","Compatibility","Diagnostics","Updates","About"};
   int page,panelIndex,categoryIndex,iconPage;Vector2 scroll;string pendingIcon="",renameTo="",search="",iconSearch="",presetName="My Nevermore Theme",description="",creator="Ksyusha (Ксюша)",chosenIcon="Skull",note="",targetKey="";bool favoritesOnly,markFavorite,markGlow,ruleGlow;float markSize=16,markOpacity=1,ruleSize=16,ruleOpacity=1;Color markColor=Color.white,ruleColor=Color.white;UnityEngine.Object target;
   GUIStyle title,heading,muted,nav;WorkspacePreset last;readonly List<WorkspacePreset> undo=new List<WorkspacePreset>(),redo=new List<WorkspacePreset>();
-  [MenuItem("Window/Nevermore Theme Studio",false,2100)] internal static void Open(){var w=GetWindow<Studio>("Nevermore");w.minSize=new Vector2(670,440);w.Show();}
+  internal static void Open(){var w=GetWindow<Studio>("Nevermore");w.minSize=new Vector2(670,440);w.Show();}
+  internal static void OpenPage(string pageName){Open();var w=GetWindow<Studio>();int index=Array.IndexOf(Pages,pageName);if(index>=0)w.Go(index);w.Focus();w.Repaint();}
   internal static void OpenTarget(UnityEngine.Object obj){Open();var w=GetWindow<Studio>();w.target=obj;w.page=7;w.targetKey="";w.scroll=Vector2.zero;w.Repaint();}
   void OnEnable(){last=Workspace.Capture("Undo","","");Store.Changed+=Repaint;}
   void OnDisable(){Store.Changed-=Repaint;}
@@ -28,7 +29,7 @@ namespace Nevermore {
    GUILayout.BeginHorizontal();GUILayout.Space(8);GUILayout.Label(IconArt.Get("Skull",accent),GUILayout.Width(28),GUILayout.Height(28));GUILayout.Label("NEVERMORE",heading,GUILayout.Height(28));GUILayout.EndHorizontal();
    GUILayout.Space(12);
    for(int i=0;i<Pages.Length;i++){GUILayout.BeginHorizontal();GUILayout.Space(7);var old=GUI.backgroundColor;GUI.backgroundColor=page==i?accent:panel;if(GUILayout.Button(Pages[i],nav))Go(i);GUI.backgroundColor=old;GUILayout.Space(7);GUILayout.EndHorizontal();}
-   GUILayout.FlexibleSpace();GUILayout.BeginHorizontal();GUILayout.Space(9);GUILayout.Label("Ksyusha (Ксюша)\n0.2.0 beta 1",muted);GUILayout.EndHorizontal();GUILayout.Space(9);GUILayout.EndVertical();
+   GUILayout.FlexibleSpace();GUILayout.BeginHorizontal();GUILayout.Space(9);GUILayout.Label("Ksyusha (Ксюша)\n"+MenuCommands.Version,muted);GUILayout.EndHorizontal();GUILayout.Space(9);GUILayout.EndVertical();
    Rect divider=GUILayoutUtility.GetRect(1,position.height,GUILayout.Width(1));EditorGUI.DrawRect(divider,panel);
    GUILayout.BeginVertical();scroll=EditorGUILayout.BeginScrollView(scroll);GUILayout.BeginVertical();GUILayout.Space(12);GUILayout.Label(Pages[page],title);
    switch(page){case 0:Dashboard();break;case 1:ThemeLibrary();break;case 2:Creator();break;case 3:PanelCustomization();break;case 4:ColorStudio();break;case 5:Wallpapers();break;case 6:Icons();break;case 7:Assignments();break;case 8:Effects();break;case 9:Performance();break;case 10:Compatibility();break;case 11:Diagnostics();break;case 12:Updates();break;case 13:About();break;}
@@ -51,7 +52,7 @@ namespace Nevermore {
    if(GUILayout.Button("Customize a real panel",GUILayout.Height(30)))Go(3);
    if(GUILayout.Button("Choose a gothic theme",GUILayout.Height(30)))Go(1);
    if(GUILayout.Button("Change selected asset or object icon",GUILayout.Height(30))){target=Selection.activeObject;targetKey="";Go(7);}
-   EditorGUILayout.HelpBox("Beta: panel attachment is shown in Diagnostics. Dedicated native IMGUI and UI Toolkit adapters render actual editor controls where supported; opaque internal rendering may limit some surfaces. Scene/Game camera pixels and native macOS menus are not modified.",MessageType.Info);
+   EditorGUILayout.HelpBox("Experimental: panel attachment is shown in Diagnostics. Dedicated native IMGUI and UI Toolkit adapters render actual editor controls where supported; opaque internal rendering may limit some surfaces. Scene/Game camera pixels and native macOS menus are not modified.",MessageType.Info);
    if(GUILayout.Button("Emergency restore Unity defaults",GUILayout.Height(28)))Disable();
   }
   void ApplyTheme(Theme t){if(last!=null){undo.Add(last);if(undo.Count>25)undo.RemoveAt(0);}redo.Clear();Workspace.ApplyTheme(t);last=Workspace.Capture("Undo","","");}
@@ -170,9 +171,9 @@ namespace Nevermore {
    if(GUILayout.Button("Emergency disable"))Disable();if(GUILayout.Button(File.Exists(Store.SafeModePath)?"Remove safe-start marker":"Enable safe startup for next launch")){Try(()=>{if(File.Exists(Store.SafeModePath))File.Delete(Store.SafeModePath);else{Directory.CreateDirectory(Store.Root);File.WriteAllText(Store.SafeModePath,"Nevermore safe startup");Disable();}});}if(GUILayout.Button("Reset all preferences")&&EditorUtility.DisplayDialog("Reset Nevermore?","Remove local preferences? Assets and scenes will not change.","Reset","Cancel"))Store.Restore();
    if(GUILayout.Button("Restore last preferences backup")){if(!Store.Recover())EditorUtility.DisplayDialog("No backup","No readable backup found.","OK");}
   }
-  static void Disable(){Store.Data.enabled=false;Store.Data.workspaceStyling=false;Store.Data.nativeSkin=false;Store.Data.uiToolkitSkin=false;Store.Save();UiToolkitStyling.Restore();}
-  void Diagnostics(){GUILayout.Label(UiToolkitStyling.Details(),muted);GUILayout.Label("An attached layer is not proof that every native pixel is visible. Inspect Hierarchy, Inspector and Project directly. Report any surfaces hidden by opaque native rendering.",muted);if(GUILayout.Button("Copy diagnostics"))EditorGUIUtility.systemCopyBuffer="Nevermore 0.2.0-beta.6\nUnity "+Application.unityVersion+"\n"+SystemInfo.operatingSystem+"\n"+UiToolkitStyling.Details();}
-  void Updates(){GUILayout.Label("Installed build: 0.2.0-beta.6",heading);GUILayout.Label("Updates are delivered via the existing ALCOM repository. Keep Show Prerelease Packages enabled until a Unity-tested stable release is available.",muted);if(GUILayout.Button("Open releases"))Application.OpenURL("https://github.com/y2kbeatzz-dot/Nevermore/releases");if(GUILayout.Button("Copy VPM repository URL"))EditorGUIUtility.systemCopyBuffer="https://raw.githubusercontent.com/y2kbeatzz-dot/Nevermore/vpm/index.json";}
+  internal static void Disable(){Store.Data.enabled=false;Store.Data.workspaceStyling=false;Store.Data.nativeSkin=false;Store.Data.uiToolkitSkin=false;Store.Save();UiToolkitStyling.Restore();}
+  void Diagnostics(){GUILayout.Label(UiToolkitStyling.Details(),muted);GUILayout.Label("An attached layer is not proof that every native pixel is visible. Inspect Hierarchy, Inspector and Project directly. Report any surfaces hidden by opaque native rendering.",muted);if(GUILayout.Button("Copy diagnostics"))EditorGUIUtility.systemCopyBuffer="Nevermore "+MenuCommands.Version+"\nUnity "+Application.unityVersion+"\n"+SystemInfo.operatingSystem+"\n"+UiToolkitStyling.Details();}
+  void Updates(){GUILayout.Label("Installed build: "+MenuCommands.Version,heading);GUILayout.Label("Updates are delivered via the existing ALCOM repository. Stable-numbered releases do not require Show Prerelease Packages. Open Nevermore from its own Unity menu after scripts finish compiling.",muted);if(GUILayout.Button("Open releases"))Application.OpenURL("https://github.com/y2kbeatzz-dot/Nevermore/releases");if(GUILayout.Button("Copy VPM repository URL"))EditorGUIUtility.systemCopyBuffer="https://raw.githubusercontent.com/y2kbeatzz-dot/Nevermore/vpm/index.json";}
   void About(){GUILayout.Label("Nevermore — Make Unity Yours.",heading);GUILayout.Label("Created by Ksyusha (Ксюша). Free, original editor-only customization. No subscriptions or runtime components.",muted);if(GUILayout.Button("GitHub"))Application.OpenURL("https://github.com/y2kbeatzz-dot/Nevermore");if(GUILayout.Button("Report an issue"))Application.OpenURL("https://github.com/y2kbeatzz-dot/Nevermore/issues");}
   static void Try(Action action){try{action();}catch(Exception e){EditorUtility.DisplayDialog("Nevermore",e.Message,"OK");}}
  }

@@ -97,18 +97,4 @@ namespace Nevermore {
    }finally{GUI.color=old;}
   }
  }
- internal static class Commands {
-  [MenuItem("Tools/Nevermore/Theme Studio",false,0)] static void Open()=>Studio.Open();
-  [MenuItem("Tools/Nevermore/Quick Theme/Black Rose",false,20)] static void Rose()=>Workspace.ApplyTheme(Themes.All[1]);
-  [MenuItem("Tools/Nevermore/Quick Theme/Blood Moon",false,21)] static void Blood()=>Workspace.ApplyTheme(Themes.All[2]);
-  [MenuItem("Tools/Nevermore/Quick Theme/Emo Heartbreak",false,22)] static void Emo()=>Workspace.ApplyTheme(Themes.All[3]);
-  [MenuItem("Tools/Nevermore/Quick Theme/Pastel Goth",false,23)] static void Pastel()=>Workspace.ApplyTheme(Themes.All[18]);
-  [MenuItem("Tools/Nevermore/Quick Theme/Russian Winter",false,24)] static void Winter()=>Workspace.ApplyTheme(Themes.All[5]);
-  [MenuItem("Tools/Nevermore/Quick Theme/OLED Black",false,25)] static void Oled()=>Workspace.ApplyTheme(Themes.All[26]);
-  [MenuItem("Tools/Nevermore/Emergency Disable Styling",false,100)] static void Disable(){Store.Data.enabled=false;Store.Data.workspaceStyling=false;Store.Data.nativeSkin=false;Store.Data.uiToolkitSkin=false;Store.Save();UiToolkitStyling.Restore();}
-  [MenuItem("Tools/Nevermore/Change Selected Icon",false,40)] static void Mark()=>Studio.OpenTarget(Selection.activeObject);
-  [MenuItem("GameObject/Nevermore/Change Icon",false,49)] static void MarkGameObject(MenuCommand command)=>Studio.OpenTarget(command.context??Selection.activeObject);
-  [MenuItem("Assets/Nevermore/Change Icon",false,49)] static void MarkAsset()=>Studio.OpenTarget(Selection.activeObject);
-  [MenuItem("CONTEXT/Component/Nevermore/Change Icon")] static void MarkComponent(MenuCommand command)=>Studio.OpenTarget(command.context);
- }
 }

@@ -1,3 +1,16 @@
+# Changelog
+
+## 0.2.1 — Dedicated Unity menu
+
+- Move Nevermore out of Tools and Window into its own top-level Unity menu, with direct customization shortcuts, quick themes, diagnostics, and emergency disable.
+- Keep object and asset context-menu actions.
+- Correct stale beta labels; validate menu source, page names, and package version during ZIP packaging.
+- Stable-numbered VPM update; Unity graphical and compilation verification still required.
+
+## 0.2.0
+
+- Publish the previous beta.8 code as a stable-numbered package for ALCOM prerelease filtering.
+
 ## 0.2.0-beta.8
 
 - Dedicated SDK UI Toolkit surface palette and expanded SDK detection.
@@ -9,7 +22,6 @@
 - Tint neutral UI Toolkit chrome without replacing controls or image assets.
 - Expand VRChat SDK window detection and remove gray opacity fallback.
 
-# Changelog
 
 ## 0.2.0-beta.6 — native backgrounds and particles
 

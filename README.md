@@ -2,9 +2,9 @@
 
 Free, original Gothic / emo customization for actual Unity Editor workspaces. Created by **Ksyusha (Ксюша)**.
 
-## 0.2.0 beta 6 — Workspace overhaul
+## 0.2.1 — Dedicated Nevermore menu
 
-This is an experimental beta for Unity 2022.3.x on macOS Apple Silicon and Windows. The package build verifies the VPM archive, metadata, original artwork geometry, and the editor-only assembly. It **does not compile Unity or verify visual behavior**.
+Editor styling remains experimental for Unity 2022.3.x on macOS Apple Silicon and Windows. The package build verifies the VPM archive, metadata, original artwork geometry, and the editor-only assembly. It **does not compile Unity or verify visual behavior**.
 
 ### Install or update in ALCOM
 
@@ -12,7 +12,9 @@ Add this VPM listing once:
 
     https://raw.githubusercontent.com/y2kbeatzz-dot/Nevermore/vpm/index.json
 
-In ALCOM: **Settings → Packages → Show Prerelease Packages**. Open Manage Project, refresh packages, and select Nevermore — Gothic Editor 0.2.0-beta.6. Enable the Nevermore repository in Package Filters if it is hidden. Open Unity and select **Tools → Nevermore → Theme Studio**.
+Close Unity, open Manage Project in ALCOM, and install or update Nevermore — Gothic Editor to **0.2.1**. Show Prerelease Packages is not required. Enable the Nevermore repository in Package Filters if it is hidden. Reopen Unity and wait for script compilation. Select **Nevermore → Theme Studio** directly in the main Unity menu bar (not under Tools or Window). The same menu offers shortcuts to each customization page.
+
+If the menu is absent, confirm version 0.2.1 is installed in this exact project and check Unity's Console for red C# compiler errors. Unity cannot register new editor menus until the scripts compile and reload. Nevermore → Installation Status confirms the menu assembly is loaded.
 
 ### What changed
 
@@ -33,10 +35,10 @@ Unity has mixed native/IMGUI and retained-mode surfaces. An attached layer or lo
 
 ### Recovery
 
-Close Unity before updating a package. Use **Tools → Nevermore → Emergency Disable Styling** to restore originals. If Unity cannot open normally, close Unity and create an empty file named **SAFE_MODE** inside your project’s Library/Nevermore/ folder; reopen and remove styling or uninstall Nevermore in ALCOM. The marker prevents automatic styling on startup. The Compatibility page can remove the marker. Preferences and imported artwork are local to Library/Nevermore, not scene assets. No changes are made to Unity installation files or the VRChat SDK.
+Close Unity before updating a package. Use **Nevermore → Emergency Disable Styling** to restore originals. If Unity cannot open normally, close Unity and create an empty file named **SAFE_MODE** inside your project’s Library/Nevermore/ folder; reopen and remove styling or uninstall Nevermore in ALCOM. The marker prevents automatic styling on startup. The Compatibility page can remove the marker. Preferences and imported artwork are local to Library/Nevermore, not scene assets. No changes are made to Unity installation files or the VRChat SDK.
 
 ### Release pipeline
 
-Bump SemVer in Packages/com.ksyusha.nevermore/package.json, then push main. The GitHub Actions workflow publishes an immutable release ZIP and rebuilds the same VPM listing, keeping earlier versions. The raw VPM listing works independently of GitHub Pages. A stable version is intentionally held until Unity and ALCOM smoke tests pass.
+Bump SemVer in Packages/com.ksyusha.nevermore/package.json, then push main. The GitHub Actions workflow publishes an immutable release ZIP and rebuilds the same VPM listing, keeping earlier versions. The raw VPM listing works independently of GitHub Pages. Stable-numbered builds remain available without prerelease filtering; manual Unity/VRChat validation is still required.
 
 See TESTING.md. All source/art is original; no formal redistribution license has been selected by the owner.

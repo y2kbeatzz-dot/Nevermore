@@ -36,9 +36,26 @@ with zipfile.ZipFile(archive) as z:
     assert len(geometry) >= 240, f"Only {len(geometry)} distinct vector geometries"
     source = z.read("Editor/Themes.cs").decode()
     assert len(re.findall(r'new Theme \{name=', source)) >= 42
-    for file in ("Backdrop.cs", "WorkspaceSettings.cs", "ScopedIMGUI.cs", "UiToolkitStyling.cs", "MediaAssets.cs", "PanelEffects.cs", "ThemeBundle.cs", "EditorStyling.cs", "Studio.cs"):
+    for file in ("MenuCommands.cs", "Backdrop.cs", "WorkspaceSettings.cs", "ScopedIMGUI.cs", "UiToolkitStyling.cs", "MediaAssets.cs", "PanelEffects.cs", "ThemeBundle.cs", "EditorStyling.cs", "Studio.cs"):
         assert "Editor/" + file in z.namelist()
         assert "Editor/" + file + ".meta" in z.namelist()
+    menu = z.read("Editor/MenuCommands.cs").decode()
+    studio = z.read("Editor/Studio.cs").decode()
+    assert f'internal const string Version = "{version}";' in menu
+    expected_menu_items = ("Theme Studio", "Theme Library", "Make Your Own Theme", "Panel Customization",
+                           "RGB Color Studio", "Wallpaper Library", "Icon Library", "Icon Assignments",
+                           "Particles and Effects", "Performance", "Compatibility", "Diagnostics",
+                           "Updates", "About", "Installation Status", "Emergency Disable Styling")
+    declared = re.findall(r'\[MenuItem\("([^"]+)"', menu)
+    assert len(declared) == len(set(declared)), "Duplicate menu items"
+    for item in expected_menu_items:
+        assert f"Nevermore/{item}" in declared, f"Missing top-level menu command: {item}"
+    for page in re.findall(r'Studio\.OpenPage\("([^"]+)"\)', menu):
+        assert f'"{page}"' in studio, f"Menu targets missing Studio page: {page}"
+    all_scripts = "\n".join(z.read(n).decode() for n in z.namelist() if n.endswith(".cs"))
+    assert 'MenuItem("Tools/Nevermore' not in all_scripts
+    assert 'MenuItem("Window/Nevermore' not in all_scripts
+    print("Verified dedicated Nevermore menu source and package version (not Unity compilation)")
     print(f"Verified {len(geometry)} distinct vector drawings and 42+ theme palettes")
 manifest["url"] = f'https://github.com/y2kbeatzz-dot/Nevermore/releases/download/v{version}/{zipname}'
 manifest["zipSHA256"] = hashlib.sha256(archive.read_bytes()).hexdigest()
