@@ -1,0 +1,14 @@
+{
+  "name": "com.ksyusha.nevermore",
+  "displayName": "Nevermore — Gothic Editor",
+  "version": "0.1.0-beta.1",
+  "unity": "2022.3",
+  "description": "Original gothic and emo editor themes, icon packs, hierarchy and project overlays, and reversible experimental IMGUI styling.",
+  "author": {
+    "name": "Ksyusha (Ксюша)",
+    "url": "https://github.com/y2kbeatzz-dot"
+  },
+  "url": "https://github.com/y2kbeatzz-dot/Nevermore/releases/download/v0.1.0-beta.1/com.ksyusha.nevermore-0.1.0-beta.1.zip",
+  "changelogUrl": "https://github.com/y2kbeatzz-dot/Nevermore/releases",
+  "documentationUrl": "https://github.com/y2kbeatzz-dot/Nevermore"
+}

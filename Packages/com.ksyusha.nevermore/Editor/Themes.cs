@@ -1,0 +1,46 @@
+using System;
+using UnityEngine;
+namespace Nevermore {
+ [Serializable] internal class Theme {
+  public string name="Custom", background="#100D16", panel="#21172B", accent="#AA91CE", text="#EEDDF5";
+  public Color Background => Read(background,new Color(.06f,.05f,.08f));
+  public Color Panel => Read(panel,new Color(.12f,.09f,.15f));
+  public Color Accent => Read(accent,new Color(.65f,.56f,.8f));
+  public Color Text => Read(text,Color.white);
+  public static Color Read(string value,Color fallback){ Color result; return !string.IsNullOrEmpty(value)&&ColorUtility.TryParseHtmlString(value,out result)?result:fallback; }
+  public static string Hex(Color c)=>"#"+ColorUtility.ToHtmlStringRGB(c);
+  public Theme Clone()=>new Theme{name=name,background=background,panel=panel,accent=accent,text=text};
+ }
+ internal static class Themes {
+  public static readonly Theme[] All={
+   new Theme {name="Gothic Cathedral", background="#100D16",panel="#21172B",accent="#AA91CE",text="#EEDDF5"},
+   new Theme {name="Black Rose", background="#120D12",panel="#30151E",accent="#B74568",text="#FFE0EA"},
+   new Theme {name="Blood Moon", background="#130C0F",panel="#35131A",accent="#F35C64",text="#FFE8E8"},
+   new Theme {name="Emo Heartbreak", background="#100D15",panel="#291A2A",accent="#EE72AE",text="#FCE7F2"},
+   new Theme {name="Cemetery Night", background="#111713",panel="#202B23",accent="#9BB5A4",text="#E1F3E7"},
+   new Theme {name="Russian Winter", background="#111A24",panel="#233344",accent="#93C5E9",text="#E7F4FF"},
+   new Theme {name="Vampire Royalty", background="#160D1C",panel="#381329",accent="#B22558",text="#F4DFE9"},
+   new Theme {name="Haunted Mansion", background="#171520",panel="#2D2939",accent="#AD8CB2",text="#F4E8F6"},
+   new Theme {name="Fallen Angel", background="#17151A",panel="#292735",accent="#8F9EBB",text="#EEEFF7"},
+   new Theme {name="Dark Angel", background="#0E1119",panel="#20273B",accent="#7B97E7",text="#EDF0FF"},
+   new Theme {name="Ghost Town", background="#19191B",panel="#303136",accent="#B3B7BC",text="#F2F3F4"},
+   new Theme {name="Skeleton Neon", background="#101219",panel="#212936",accent="#B5F96A",text="#EFFFE0"},
+   new Theme {name="Crimson Nightmare", background="#150B0B",panel="#321719",accent="#E77779",text="#FFEAEA"},
+   new Theme {name="Black Metal", background="#101010",panel="#232323",accent="#E4E4E4",text="#F4F4F4"},
+   new Theme {name="Punk Rock", background="#18130D",panel="#3C2818",accent="#F2B147",text="#FFF1D7"},
+   new Theme {name="Grunge", background="#1B1914",panel="#352C23",accent="#BC9871",text="#F4E9D9"},
+   new Theme {name="Dark Academia", background="#1C170F",panel="#382D20",accent="#B9A16C",text="#F6E8CB"},
+   new Theme {name="Cyber Goth", background="#101519",panel="#172C33",accent="#74E8C0",text="#E7FFF7"},
+   new Theme {name="Pastel Goth", background="#251E30",panel="#40324E",accent="#D7ADF5",text="#FBEFFF"},
+   new Theme {name="Emo Princess", background="#231621",panel="#45273D",accent="#FFA8D3",text="#FFEAF5"},
+   new Theme {name="Purple Poison", background="#1A1025",panel="#3C2149",accent="#C96AF0",text="#FCE6FF"},
+   new Theme {name="Broken Halo", background="#1C1716",panel="#3B332A",accent="#EEBD79",text="#FFF1D9"},
+   new Theme {name="Midnight Rain", background="#101720",panel="#1B2E42",accent="#82B8DC",text="#EDF6FF"},
+   new Theme {name="Black and Pink", background="#131116",panel="#302131",accent="#FC80BD",text="#FFE7F2"},
+   new Theme {name="Dark Cherry", background="#190D13",panel="#351724",accent="#DB587C",text="#FFE3EB"},
+   new Theme {name="Victorian Mourning", background="#1B151B",panel="#332B34",accent="#C4A7BE",text="#F4EAF2"},
+   new Theme {name="OLED Black", background="#000000",panel="#191919",accent="#BF9DEC",text="#F5F1FB"},
+   new Theme {name="Silver Moonlight", background="#161B21",panel="#2B353E",accent="#BACDDB",text="#F0F6FA"},
+  };
+ }
+}
