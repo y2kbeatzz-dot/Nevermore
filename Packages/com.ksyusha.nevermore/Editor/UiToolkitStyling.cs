@@ -102,6 +102,7 @@ namespace Nevermore {
      // Do not insert VisualElements or walk into opaque IMGUI and replace its draw order.
      if(kind=="Inspector"||kind=="Package Manager"||kind=="VRChat SDK"||kind=="Animator"||kind=="Animation"||kind=="Hierarchy"||kind=="Project"||kind=="Console")
       attached+=BindToolkit(w,kind,b,p);
+     if(kind=="VRChat SDK")attached+=BindSdk(w,b,p);
      if(fresh&&attached>0)w.Repaint();
      Reports.Add(kind+": "+attached+" backdrop target(s)"+(attached==0?" — no compatible visible background surface found.":"; native visibility needs in-editor verification."));
     }catch(Exception e){Reports.Add(kind+": "+e.GetType().Name+": "+e.Message);}
@@ -162,8 +163,26 @@ namespace Nevermore {
    }
    // This is a real root background (not a new layer), and can only be visible
    // in areas not occupied by opaque custom controls. Report separately.
-   if(kind=="Inspector"||n>0||root.childCount>0)n+=BindElement(root,b,p,true);
+   if(kind=="VRChat SDK")n+=BindElement(root,b,p,false);
+   else if(kind=="Inspector"||n>0||root.childCount>0)n+=BindElement(root,b,p,true);
+   if(kind=="VRChat SDK"){root.style.backgroundColor=Theme.Read(p.background,Color.black);root.style.color=Theme.Read(p.text,Color.white);}
    n+=TintChrome(root,p);
+   return n;
+  }
+  static int BindSdk(EditorWindow w,Backdrop b,PanelStyle p){
+   var root=w.rootVisualElement;if(root==null)return 0;
+   int n=0;
+   foreach(var e in root.Query<VisualElement>().ToList()){
+    if(e is IMGUIContainer||e is Image||SeenElements.Contains(e))continue;
+    var name=((e.name??"")+" "+string.Join(" ",e.GetClasses())).ToLowerInvariant();
+    if(name.Contains("preview")||name.Contains("swatch")||name.Contains("progress")||name.Contains("selection"))continue;
+    var bg=e.resolvedStyle.backgroundColor;
+    if(bg.a<.1f&&!Elements.ContainsKey(e))continue;
+    if(e.resolvedStyle.backgroundImage.texture!=null||e.resolvedStyle.backgroundImage.vectorImage!=null)continue;
+    SeenElements.Add(e);if(!Elements.ContainsKey(e))Elements.Add(e,new ElementBinding(e));
+    e.style.backgroundColor=Theme.Read(e is Button?p.button:name.Contains("tab")||name.Contains("header")?p.header:p.background,Color.black);
+    n++;
+   }
    return n;
   }
   static int TintChrome(VisualElement root,PanelStyle p){
@@ -172,7 +191,7 @@ namespace Nevermore {
     if(e==root||SeenElements.Contains(e)||e is IMGUIContainer||e is Image)continue;
     var color=e.resolvedStyle.backgroundColor;
     if(!Elements.ContainsKey(e)&&(color.a<.85f||Mathf.Max(color.r,Mathf.Max(color.g,color.b))-Mathf.Min(color.r,Mathf.Min(color.g,color.b))>.035f))continue;
-    if(!Elements.ContainsKey(e)&&(color.r<.12f||color.r>.65f))continue;
+    if(!Elements.ContainsKey(e)&&(color.r<.05f||color.r>.85f))continue;
     if(e.resolvedStyle.backgroundImage.texture!=null||e.resolvedStyle.backgroundImage.vectorImage!=null)continue;
     string name=(e.name??"")+" "+string.Join(" ",e.GetClasses());
     name=name.ToLowerInvariant();

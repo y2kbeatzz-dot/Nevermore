@@ -43,7 +43,7 @@ namespace Nevermore {
   }
   internal static string WindowKind(Type type){
    switch(type.Name){case "SceneHierarchyWindow":return "Hierarchy";case "InspectorWindow":case "PropertyEditor":return "Inspector";case "ProjectBrowser":return "Project";case "ConsoleWindow":return "Console";case "SceneView":return "Scene";case "GameView":return "Game Controls";case "AnimatorControllerTool":return "Animator";case "AnimationWindow":return "Animation";case "PackageManagerWindow":return "Package Manager";}
-   var full=type.FullName??"";if((full.StartsWith("VRC.",StringComparison.Ordinal)||full.StartsWith("VRCSDK",StringComparison.Ordinal)||type.Name.IndexOf("VRCSdkControlPanel",StringComparison.OrdinalIgnoreCase)>=0)&&typeof(UnityEditor.EditorWindow).IsAssignableFrom(type))return "VRChat SDK";return null;
+   var full=type.FullName??"";if((full.StartsWith("VRC.",StringComparison.Ordinal)||full.StartsWith("VRCSDK",StringComparison.OrdinalIgnoreCase)||full.StartsWith("VRChat",StringComparison.OrdinalIgnoreCase)||((type.Assembly.GetName().Name??"").IndexOf("VRCSDK",StringComparison.OrdinalIgnoreCase)>=0)||type.Name.IndexOf("VRCSdkControlPanel",StringComparison.OrdinalIgnoreCase)>=0)&&typeof(UnityEditor.EditorWindow).IsAssignableFrom(type))return "VRChat SDK";return null;
   }
   internal static void ApplyTheme(Theme theme){Store.Data.theme=theme.Clone();Store.Data.globalStyle=PanelStyle.FromTheme(theme);Store.Data.workspaceStyling=true;Store.Data.enabled=true;Store.Save();}
   internal static WorkspacePreset Capture(string name,string description,string creator){

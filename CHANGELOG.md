@@ -1,3 +1,8 @@
+## 0.2.0-beta.8
+
+- Dedicated SDK UI Toolkit surface palette and expanded SDK detection.
+- Broader neutral chrome color coverage; avoid wallpaper on SDK root to preserve controls.
+
 ## 0.2.0-beta.7
 
 - Scale particles in editor points before compositing to reduce stretching.
