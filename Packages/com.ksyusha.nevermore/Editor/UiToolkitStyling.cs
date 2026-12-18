@@ -43,10 +43,10 @@ namespace Nevermore {
    foreach(var state in Windows.Values){
     if(!state.window||state.root.panel==null)continue;
     bool animate=Animate&&(!Store.Data.pauseInactive||EditorWindow.focusedWindow==state.window||EditorWindow.mouseOverWindow==state.window);
-    UpdateWallpaper(state,now,animate);
+    if(state.backdrop!=null)UpdateWallpaper(state,now,animate);
     bool moving=animate&&state.style.effectsEnabled&&state.style.effect!="None";
     if(moving&&state.effects!=null)state.effects.MarkDirtyRepaint();
-    if((moving||(animate&&state.currentWall))&&state.wraps.Count>0)state.window.Repaint();
+    if(animate&&state.wraps.Count>0&&moving)state.window.Repaint();
    }
   }
   static void Scan(){
@@ -68,12 +68,10 @@ namespace Nevermore {
    Status="Attached to "+Windows.Count+" actual editor windows; "+surfaces+" structural surfaces, "+controls+" controls; "+handlers+" scoped IMGUI handlers.";
   }
   static void CreateBackdrop(WindowState state){
-   var layer=new VisualElement{name="nevermore-wallpaper",pickingMode=PickingMode.Ignore};layer.style.position=Position.Absolute;layer.style.left=0;layer.style.right=0;layer.style.top=0;layer.style.bottom=0;layer.style.overflow=Overflow.Hidden;
-   state.root.Insert(0,layer);state.backdrop=layer;
-   var fx=new VisualElement{name="nevermore-effects",pickingMode=PickingMode.Ignore};fx.style.position=Position.Absolute;fx.style.left=0;fx.style.right=0;fx.style.top=0;fx.style.bottom=0;fx.generateVisualContent+=ctx=>PanelEffects.DrawToolkit(ctx,fx,state.style,state.window);
-   // Keep effects below controls, above wallpaper. They do not receive clicks.
-   state.root.Insert(1,fx);state.effects=fx;
-   state.pointer=e=>PanelEffects.Pointer(state.window,e.localMousePosition);state.root.RegisterCallback(state.pointer,TrickleDown.TrickleDown);
+   // Disallow full-window absolute overlays. Unity's IMGUI host might render
+   // earlier than this layer, even if Insert(0) seems to work on other windows.
+   // Safe native backgrounds remain; preserve settings for future adapters.
+   state.backdrop=null;state.effects=null;
   }
   static void SnapshotOnce(WindowState state,VisualElement e){if(!state.touched.ContainsKey(e))state.touched.Add(e,new Snapshot(e));}
   static Color Read(string raw,Color fallback)=>Theme.Read(raw,fallback);
@@ -83,7 +81,7 @@ namespace Nevermore {
    var style=state.style;var root=state.root;var bg=Read(style.background,new Color(.08f,.06f,.1f));var text=Read(style.text,Color.white);
    bg.a=Mathf.Clamp01(style.opacity);
    bool wallpaper=style.wallpaperEnabled&&!string.IsNullOrEmpty(style.wallpaper);
-   bool behind=wallpaper||style.gradientOpacity>0||(style.effectsEnabled&&style.effect!="None");
+   bool behind=false; // Keep native structural backgrounds opaque until a verified back-layer adapter exists.
    SnapshotOnce(state,root);root.style.backgroundColor=bg;root.style.color=text;state.surfaces=1;state.controls=0;
    var elements=root.Query<VisualElement>().ToList();
    int count=0;foreach(var e in elements){
@@ -133,19 +131,8 @@ namespace Nevermore {
   static void WrapIMGUI(WindowState state){
    if(!Store.Data.scopedIMGUI||!Compatible)return;
    var containers=state.root.Query<IMGUIContainer>().ToList();containers.RemoveAll(c=>c.worldBound.width<state.root.worldBound.width*.55f||c.worldBound.height<state.root.worldBound.height*.2f);
-   // Older native windows may place their IMGUI host beside the editor root. Restrict the
-   // host lookup to the same window's actual HostView delegate, never a different tab.
-   try{
-    var parentField=typeof(EditorWindow).GetField("m_Parent",BindingFlags.Instance|BindingFlags.NonPublic);
-    object host=parentField?.GetValue(state.window);
-    if(host!=null){var actual=host.GetType().GetProperty("actualView",BindingFlags.Instance|BindingFlags.Public|BindingFlags.NonPublic);
-     if(actual!=null&&ReferenceEquals(actual.GetValue(host,null),state.window)&&state.root.panel!=null){
-      foreach(var other in state.root.panel.visualTree.Query<IMGUIContainer>().ToList()){
-       var handler=other.onGUIHandler;if(handler!=null&&ReferenceEquals(handler.Target,host)&&!containers.Contains(other))containers.Add(other);
-      }
-     }
-    }
-   }catch{}
+   // Never wrap a HostView-level delegate that might paint over native controls.
+   // Only container callbacks belonging to this window may be styled.
    foreach(var c in containers){
     if(state.wraps.ContainsKey(c)||c.onGUIHandler==null)continue;
     Action original=c.onGUIHandler;

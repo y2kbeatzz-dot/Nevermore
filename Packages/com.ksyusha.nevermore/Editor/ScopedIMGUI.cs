@@ -49,14 +49,14 @@ namespace Nevermore {
    bool animate=!Store.Data.lowMemory&&!Store.Data.reducedMotion&&(!Store.Data.pauseInactive||EditorWindow.focusedWindow==window||EditorWindow.mouseOverWindow==window);
    try{
     // Draw the backdrop before the original window GUI, not over text or click targets.
-    if(!safeChrome)try{DrawBackdrop(p,new Rect(0,0,window.position.width,window.position.height),window,animate);}catch(Exception error){Debug.LogWarning("Nevermore backdrop: "+error.Message);}
+    // No full-panel wallpaper/effects drawing from an IMGUI callback: native control layering is not guaranteed.
     try{
      Collect();
      foreach(var pair in Shared){
-      var style=pair.Key;string name=pair.Value;bool background=!safeChrome&&Matches(name,NativeBackgrounds);
+      var style=pair.Key;string name=pair.Value;bool background=false; // Native background assets must not be cleared.
       bool tool=name.Contains("toolbar"),tab=name.Contains("tab"),button=name.Contains("button")||name.Contains("minibutton"),input=name.Contains("textfield")||name.Contains("search")||name.Contains("text field"),scroll=name.Contains("scrollbar"),header=name.Contains("header")||name.Contains("titlebar")||name.Contains("titletext");
       bool label=name.Contains("label")||name.Contains("foldout")||name.Contains("toggle")||name.Contains("text");
-      if(!background&&!tool&&!tab&&!button&&!input&&!scroll&&!header&&!label)continue;
+      if(!tool&&!tab&&!button&&!input&&!scroll&&!header&&!label)continue;
       PanelStyle colors=tool?Workspace.For("Toolbar"):p;Color fallback=Read(colors.background,Color.black),text=Read(colors.text,Color.white);
       var fill=background?Solid(Color.clear):tool||header?Solid(Read(colors.header,fallback)):button?Solid(Read(colors.button,fallback)):input?Solid(Read(colors.search,fallback)):scroll?Solid(Read(colors.scrollbar,fallback)):tab?Solid(Read(colors.inactiveTab,fallback)):null;
       var hover=background?fill:fill?Solid(Read(colors.hover,fallback)):null;var active=background?fill:fill?Solid(Read(tab?colors.activeTab:colors.selection,fallback)):null;
