@@ -9,7 +9,7 @@ namespace Nevermore {
   public bool favorite;
  }
  [Serializable] internal class Preferences {
-  public bool enabled=true, hierarchy=true, project=true, nativeSkin=false;
+  public bool enabled=true, hierarchy=true, project=true, nativeSkin=false, uiToolkitSkin=false;
   public bool missingScripts=true, lowMemory=false;
   public string wallpaper="",wallFit="Crop";
   public float wallpaperOpacity=.24f, wallpaperZoom=1f,wallX=.5f,wallY=.5f;
@@ -39,7 +39,7 @@ namespace Nevermore {
   }
   internal static void Restore(){ Data=new Preferences{enabled=false};Save(); }
   internal static bool Recover(){
-   try{if(!File.Exists(PathName+".bak"))return false;File.Copy(PathName+".bak",PathName,true);Load();Data.nativeSkin=false;Save();return true;}catch(Exception e){Debug.LogWarning(e.Message);return false;}
+   try{if(!File.Exists(PathName+".bak"))return false;File.Copy(PathName+".bak",PathName,true);Load();Data.nativeSkin=false;Data.uiToolkitSkin=false;Save();return true;}catch(Exception e){Debug.LogWarning(e.Message);return false;}
   }
   internal static string ObjectKey(UnityEngine.Object obj){
    if(!obj)return "";

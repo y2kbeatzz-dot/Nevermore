@@ -54,7 +54,7 @@ namespace Nevermore {
   static void ApplySkin(){
    Theme theme=Store.Data.theme;
    var panel=Solid(theme.Panel);var hover=Solid(Color.Lerp(theme.Panel,theme.Accent,.24f));var active=Solid(Color.Lerp(theme.Panel,theme.Accent,.43f));
-   foreach(var skinType in new[]{EditorSkin.Inspector,EditorSkin.Scene,EditorSkin.Game}){
+   foreach(var skinType in new[]{EditorSkin.Inspector,EditorSkin.Scene}){
     GUISkin skin=EditorGUIUtility.GetBuiltinSkin(skinType);if(!skin)continue;
     TintStyle(skin.label,theme,null,null,null);TintStyle(skin.button,theme,panel,hover,active);
     TintStyle(skin.box,theme,null,null,null);TintStyle(skin.toggle,theme,null,null,null);
@@ -122,7 +122,7 @@ namespace Nevermore {
   [MenuItem("Tools/Nevermore/Quick Theme/Russian Winter",false,24)] static void Winter()=>Choose(5);
   [MenuItem("Tools/Nevermore/Quick Theme/OLED Black",false,25)] static void Oled()=>Choose(26);
   static void Choose(int index){Store.Data.theme=Themes.All[index].Clone();Store.Data.enabled=true;Store.Save();}
-  [MenuItem("Tools/Nevermore/Emergency Disable Styling",false,100)] static void Disable(){Store.Data.enabled=false;Store.Data.nativeSkin=false;Store.Save();EditorStyling.RestoreSkin();}
+  [MenuItem("Tools/Nevermore/Emergency Disable Styling",false,100)] static void Disable(){Store.Data.enabled=false;Store.Data.nativeSkin=false;Store.Data.uiToolkitSkin=false;Store.Save();EditorStyling.RestoreSkin();}
   [MenuItem("Tools/Nevermore/Mark Selected Object",false,40)] static void Mark()=>Studio.OpenMarks();
   [MenuItem("GameObject/Nevermore/Mark in Theme Studio",false,49)] static void MarkGameObject()=>Studio.OpenMarks();
   [MenuItem("Assets/Nevermore/Mark in Theme Studio",false,49)] static void MarkAsset()=>Studio.OpenMarks();

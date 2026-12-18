@@ -2,7 +2,7 @@
 
 Original Unity Editor customization by **Ksyusha (Ксюша)**. Intended for Unity 2022.3 LTS VRChat projects on macOS Apple Silicon, Windows and Linux.
 
-> **0.1.0 beta 1:** initial implementation. It has not yet been compiled inside Unity or installed in ALCOM on a real device. Native IMGUI styling is optional and experimental.
+> **0.1.0 beta 2:** initial implementation. It has not yet been compiled inside Unity or installed in ALCOM on a real device. Native IMGUI styling is optional and experimental.
 
 ## Install through ALCOM
 
@@ -25,11 +25,12 @@ In Manage Project, enable prerelease packages if needed and install **Nevermore 
 - Tools, Window, GameObject and Assets menus; quick theme selection and emergency disable.
 - Theme Studio with palette editor, HEX and color picker, preview, import/export, custom presets and user wallpaper preview.
 - Optional reversible built-in IMGUI skin styling for accessible buttons, toolbar styles, text, and fields. Disabled by default: original styles are restored when toggled off, on domain reload, and on editor quit.
+- Optional reversible UI Toolkit adapter for editor panel roots and toolbar controls in supported editor windows. Disabled by default.
 - Project-local preferences in Library/Nevermore, not scenes or game assets. No runtime code, SDK changes, or external services.
 
 ## Important limitations
 
-Unity's public APIs do not provide reliable global customization of operating-system menus, native window chrome, all dock tabs, or all UI Toolkit and built-in editor panels. Nevermore uses supported overlay callbacks plus an experimental IMGUI skin adapter. Native UI appearance differs by Unity version; not every menu, window, or tab will change. Wallpapers are currently limited to Nevermore previews. 45 distinct original motifs are included (360 colored variants, not 360 unique drawings). Custom icon file import, broad inspector styling, animation, more VRChat-specific diagnostics, and wider wallpaper placement are future work, not claimed as shipped.
+Unity's public APIs do not provide reliable global customization of operating-system menus, native window chrome, all dock tabs, or all UI Toolkit and built-in editor panels. Nevermore uses supported overlay callbacks plus experimental IMGUI and UI Toolkit adapters. Native UI appearance differs by Unity version; not every menu, window, or tab will change. Wallpapers are currently limited to Nevermore previews. 45 distinct original motifs are included (360 colored variants, not 360 unique drawings). Custom icon file import, broad inspector styling, animation, more VRChat-specific diagnostics, and wider wallpaper placement are future work, not claimed as shipped.
 
 ## Recovery
 

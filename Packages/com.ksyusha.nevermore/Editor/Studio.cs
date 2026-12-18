@@ -37,7 +37,7 @@ namespace Nevermore {
     GUILayout.Space(8);GUILayout.EndHorizontal();GUI.backgroundColor=old;
    }
    GUILayout.FlexibleSpace();
-   GUILayout.BeginHorizontal();GUILayout.Space(10);GUILayout.Label("Ksyusha (Ксюша)\n0.1.0 beta 1",muted);GUILayout.EndHorizontal();GUILayout.Space(12);GUILayout.EndVertical();
+   GUILayout.BeginHorizontal();GUILayout.Space(10);GUILayout.Label("Ksyusha (Ксюша)\n0.1.0 beta 2",muted);GUILayout.EndHorizontal();GUILayout.Space(12);GUILayout.EndVertical();
    var divider=GUILayoutUtility.GetRect(1,position.height,GUILayout.Width(1));EditorGUI.DrawRect(divider,theme.Accent*.6f);
    GUILayout.BeginVertical();
    scroll=EditorGUILayout.BeginScrollView(scroll);
@@ -50,7 +50,7 @@ namespace Nevermore {
    var prefs=Store.Data;GUILayout.Label("Style your actual Unity workspace.",headline);
    GUILayout.Label("Theme: "+prefs.theme.name+" • "+(prefs.enabled?"Styling active":"Styling disabled"),muted);
    Preview(prefs.theme);
-   EditorGUILayout.HelpBox("Hierarchy and Project badges use Unity's supported editor callbacks. Experimental IMGUI controls can be recolored, but native OS menus and many UI Toolkit surfaces remain controlled by Unity.",MessageType.Info);
+   EditorGUILayout.HelpBox("Hierarchy and Project badges use Unity's supported editor callbacks. Experimental IMGUI and UI Toolkit adapters recolor supported editor controls and toolbar elements. Native OS menus and some internal Unity surfaces cannot be reliably recolored.",MessageType.Info);
    if(GUILayout.Button("Browse all 28 themes",GUILayout.Height(30))){page=1;scroll=Vector2.zero;}
    if(GUILayout.Button(prefs.enabled?"Disable editor styling":"Enable editor styling",GUILayout.Height(30))){prefs.enabled=!prefs.enabled;Store.Save();}
   }
@@ -123,7 +123,7 @@ namespace Nevermore {
     GUILayout.BeginVertical(GUILayout.Width(88));var r=GUILayoutUtility.GetRect(52,45,GUILayout.Width(88));
     EditorGUI.DrawRect(r,Store.Data.theme.Panel);GUI.DrawTexture(new Rect(r.x+22,r.y+2,43,43),IconArt.Get(name,IconArt.Tones[tone]));
     GUILayout.Label(name,swatch,GUILayout.Height(27));
-    if(GUILayout.Button("Use")){iconIndex=Array.IndexOf(IconArt.Names,name);markColor=IconArt.Tones[tone];page=5;currentKey=Store.ObjectKey(Selection.activeObject);scroll=Vector2.zero;}
+    if(GUILayout.Button("Use")){iconIndex=Array.IndexOf(IconArt.Names,name);markColor=IconArt.Tones[tone];page=5;currentKey=Store.ObjectKey(Selection.activeObject);var selectedMark=Store.Find(currentKey);markNote=selectedMark?.note??"";markFavorite=selectedMark?.favorite??false;scroll=Vector2.zero;}
     GUILayout.EndVertical();if(++col==count){GUILayout.EndHorizontal();col=0;row=false;}
    }
    if(row)GUILayout.EndHorizontal();
@@ -198,8 +198,14 @@ namespace Nevermore {
    if(requested!=p.nativeSkin){
     if(!requested||EditorUtility.DisplayDialog("Experimental skin","Apply reversible IMGUI color overrides? Use Tools > Nevermore > Emergency Disable Styling to recover.","Enable","Cancel")){p.nativeSkin=requested;Store.Save();}
    }
+   GUILayout.Space(12);
+   EditorGUILayout.HelpBox("Experimental UI Toolkit: applies reversible inline colors to supported Unity editor window roots and toolbars (Inspector, Project, Hierarchy, Console, Scene, and selected animation windows). Native dropdown menus and some built-in elements may retain their default style.",MessageType.Warning);
+   bool uiRequested=EditorGUILayout.ToggleLeft("Enable experimental UI Toolkit panel styling",p.uiToolkitSkin);
+   if(uiRequested!=p.uiToolkitSkin){
+    if(!uiRequested||EditorUtility.DisplayDialog("Experimental UI Toolkit skin","Apply reversible editor window and toolbar colors? Use Emergency Disable Styling to recover.","Enable","Cancel")){p.uiToolkitSkin=uiRequested;Store.Save();}
+   }
    GUILayout.Space(15);
-   if(GUILayout.Button("Emergency: restore Unity appearance")){p.enabled=false;p.nativeSkin=false;Store.Save();}
+   if(GUILayout.Button("Emergency: restore Unity appearance")){p.enabled=false;p.nativeSkin=false;p.uiToolkitSkin=false;Store.Save();}
    if(GUILayout.Button("Restore last preferences backup")&&EditorUtility.DisplayDialog("Restore backup?","Replace the current preferences with the prior saved copy?","Restore","Cancel")){if(!Store.Recover())EditorUtility.DisplayDialog("No backup","No readable backup was found.","OK");draft=Store.Data.theme.Clone();}
    if(GUILayout.Button("Reset all Nevermore preferences")&&EditorUtility.DisplayDialog("Reset everything?","Remove theme and mark settings. This does not modify assets or scenes.","Reset","Cancel")){Store.Restore();draft=Store.Data.theme.Clone();}
   }
