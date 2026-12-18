@@ -6,6 +6,21 @@
   "packages": {
     "com.ksyusha.nevermore": {
       "versions": {
+        "0.2.0-beta.4": {
+          "name": "com.ksyusha.nevermore",
+          "displayName": "Nevermore \u2014 Gothic Editor",
+          "version": "0.2.0-beta.4",
+          "unity": "2022.3",
+          "description": "Gothic Unity Editor customization with individual panel palettes, experimental workspace wallpaper layers, icon rules, particles and theme studio.",
+          "author": {
+            "name": "Ksyusha (\u041a\u0441\u044e\u0448\u0430)",
+            "url": "https://github.com/y2kbeatzz-dot"
+          },
+          "url": "https://github.com/y2kbeatzz-dot/Nevermore/releases/download/v0.2.0-beta.4/com.ksyusha.nevermore-0.2.0-beta.4.zip",
+          "changelogUrl": "https://github.com/y2kbeatzz-dot/Nevermore/releases",
+          "documentationUrl": "https://github.com/y2kbeatzz-dot/Nevermore",
+          "zipSHA256": "6911c11d098abc6cb6fe25f026b0047cc5ed180e66e00479d0cbacbbd908ef12"
+        },
         "0.2.0-beta.3": {
           "name": "com.ksyusha.nevermore",
           "displayName": "Nevermore \u2014 Gothic Editor",
