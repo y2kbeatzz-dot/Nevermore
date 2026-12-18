@@ -3,6 +3,7 @@ import hashlib
 import json
 import re
 import shutil
+import subprocess
 import zipfile
 import xml.etree.ElementTree as ET
 
@@ -14,6 +15,10 @@ if not re.fullmatch(r"(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-[a-zA-Z0-9.-]+
 assert manifest["name"] == "com.ksyusha.nevermore"
 asm = json.loads((package / "Editor/Nevermore.Editor.asmdef").read_text())
 assert asm["includePlatforms"] == ["Editor"]
+if shutil.which("dotnet"):
+    subprocess.run(["python3", "scripts/check_editor_source.py"], check=True)
+else:
+    print("No .NET SDK: skipping C# syntax and wallpaper-coordinate tests")
 output = Path("dist")
 output.mkdir(exist_ok=True)
 zipname = f'{manifest["name"]}-{version}.zip'
@@ -36,12 +41,16 @@ with zipfile.ZipFile(archive) as z:
     assert len(geometry) >= 240, f"Only {len(geometry)} distinct vector geometries"
     source = z.read("Editor/Themes.cs").decode()
     assert len(re.findall(r'new Theme \{name=', source)) >= 42
-    for file in ("MenuCommands.cs", "Backdrop.cs", "WorkspaceSettings.cs", "ScopedIMGUI.cs", "UiToolkitStyling.cs", "MediaAssets.cs", "PanelEffects.cs", "ThemeBundle.cs", "EditorStyling.cs", "Studio.cs"):
+    for file in ("MenuCommands.cs", "NativeIcons.cs", "ProjectLabels.cs", "WallpaperSlice.cs", "Backdrop.cs", "WorkspaceSettings.cs", "ScopedIMGUI.cs", "UiToolkitStyling.cs", "MediaAssets.cs", "PanelEffects.cs", "ThemeBundle.cs", "EditorStyling.cs", "Studio.cs"):
         assert "Editor/" + file in z.namelist()
         assert "Editor/" + file + ".meta" in z.namelist()
     backdrop = z.read("Editor/Backdrop.cs").decode()
     assert not re.search(r'\bpart\.rect\s*=', backdrop), "CS1654 regression: cannot assign to a foreach particle struct"
     assert "Paint(part,new Rect(" in backdrop, "Scaled particle bounds must be passed to the painter"
+    assert "WallpaperSlice.Normalize(" in backdrop and "WallpaperSlice.U(sample,u)" in backdrop
+    assert "resultsGridLabel" in z.read("Editor/ProjectLabels.cs").decode()
+    icons = z.read("Editor/NativeIcons.cs").decode()
+    assert "postAssetIconDrawCallback" in icons and "titleContent=new GUIContent" in icons
     menu = z.read("Editor/MenuCommands.cs").decode()
     studio = z.read("Editor/Studio.cs").decode()
     assert f'internal const string Version = "{version}";' in menu

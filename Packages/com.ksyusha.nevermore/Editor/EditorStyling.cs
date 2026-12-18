@@ -59,13 +59,34 @@ namespace Nevermore {
    rule=rule??CategoryRule(category);AssetRules[guid]=rule;return rule;
   }
   static string DefaultIcon(string category){switch(category){case "GameObject":return Workspace.For("Hierarchy").defaultIcon??"Skull";case "Other":return "Ornament";default:return category;}}
+  internal static Texture2D HierarchyTexture(int id,bool sceneHeader){
+   if(!Store.Data.enabled||!Store.Data.hierarchy)return null;
+   var profile=Workspace.For("Hierarchy");if(!profile.enabled||profile.iconPlacement=="Badges"||profile.iconPlacement=="Off")return null;
+   Objects.TryGetValue(id,out var mark);string category=sceneHeader?"Scene":SceneCategory(id);var rule=CategoryRule(category);
+   Color tint=Theme.Read(mark?.color??rule?.color,Theme.Read(profile.icon,Store.Data.theme.Accent));
+   tint.a*=Mathf.Clamp01(mark?.opacity??rule?.opacity??1);
+   return IconArt.Get(mark?.icon??rule?.icon??DefaultIcon(category),tint);
+  }
+  internal static Texture2D ProjectTexture(string guid,bool grid){
+   if(!Store.Data.enabled||!Store.Data.project||string.IsNullOrEmpty(guid))return null;
+   var profile=Workspace.For("Project");if(!profile.enabled||profile.iconPlacement=="Badges"||profile.iconPlacement=="Off")return null;
+   string path=AssetDatabase.GUIDToAssetPath(guid);if(string.IsNullOrEmpty(path))return null;
+   AssetMarks.TryGetValue(guid,out var mark);var category=AssetCategory(guid,path);var rule=InheritedRule(guid,path,category);
+   // Preserve photo/material thumbnails unless the user opts into replacing previews or sets a rule.
+   if(grid&&profile.assetThumbnailMode!="Replace Previews"&&mark==null&&rule==null&&(category=="Texture"||category=="Material"))return null;
+   Color tint=Theme.Read(mark?.color??rule?.color,Theme.Read(profile.icon,Store.Data.theme.Accent));
+   tint.a*=Mathf.Clamp01(mark?.opacity??rule?.opacity??1);
+   string fallback=category=="Folder"?(profile.defaultIcon??"Folder"):DefaultIcon(category);
+   return IconArt.Get(mark?.icon??rule?.icon??fallback,tint);
+  }
   static void Hierarchy(int id,Rect rect){
    var prefs=Store.Data;if(!prefs.enabled||!prefs.hierarchy||Event.current.type!=EventType.Repaint)return;
    Objects.TryGetValue(id,out var mark);var profile=Workspace.For("Hierarchy");if(!profile.enabled)return;
    var category=SceneCategory(id);var rule=CategoryRule(category);var color=Theme.Read(mark?.color??rule?.color,Theme.Read(profile.icon,prefs.theme.Accent));
    float right=rect.xMax-3;bool missing=Missing.Contains(id);
    if(missing){right-=17;DrawBadge(new Rect(right,rect.y,16,rect.height),"Warning",new Color(1,.55f,.38f),"Missing script",false);}
-   // A dedicated right-side slot instead of changing scene or asset icon data.
+   if(profile.iconPlacement!="Badges")return;
+   // Optional legacy badge mode; the default uses the original icon position.
    float size=Mathf.Clamp(mark?.size??rule?.size??16,10,Mathf.Min(24,rect.height));right-=size;
    color.a*=Mathf.Clamp01(mark?.opacity??rule?.opacity??1);
    DrawBadge(new Rect(right,rect.y+(rect.height-size)/2,size,size),mark?.icon??rule?.icon??DefaultIcon(category),color,mark?.note??category,mark?.glow??rule?.glow??false);
@@ -73,7 +94,7 @@ namespace Nevermore {
   }
   static void Project(string guid,Rect rect){
    var prefs=Store.Data;if(!prefs.enabled||!prefs.project||Event.current.type!=EventType.Repaint)return;
-   var profile=Workspace.For("Project");if(!profile.enabled||string.IsNullOrEmpty(guid))return;
+   var profile=Workspace.For("Project");if(!profile.enabled||profile.iconPlacement!="Badges"||string.IsNullOrEmpty(guid))return;
    AssetMarks.TryGetValue(guid,out var mark);string path=AssetDatabase.GUIDToAssetPath(guid);if(string.IsNullOrEmpty(path))return;
    var category=AssetCategory(guid,path);var rule=InheritedRule(guid,path,category);
    float size=Mathf.Clamp(mark?.size??rule?.size??16,10,rect.height>24?Mathf.Min(28,rect.width/2):Mathf.Min(22,rect.height));

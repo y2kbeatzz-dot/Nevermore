@@ -8,6 +8,8 @@ namespace Nevermore {
  internal static class MediaAssets {
   static readonly Dictionary<string,Texture2D> Icons=new Dictionary<string,Texture2D>();
   static readonly Dictionary<string,Clip> Clips=new Dictionary<string,Clip>();
+  static Texture2D sampledFrame; static Color32[] sampledPixels;
+  internal static Color32[] Pixels(Texture2D frame){if(sampledFrame!=frame||sampledPixels==null){sampledFrame=frame;sampledPixels=frame.GetPixels32();}return sampledPixels;}
   internal static string Root=>Path.Combine(Store.Root,"Media");
   internal static string IconDir=>Path.Combine(Root,"Icons");
   internal static string WallDir=>Path.Combine(Root,"Wallpapers");
@@ -101,8 +103,8 @@ namespace Nevermore {
     pixels[y*w+x]=sum/count;}}
    tex.SetPixels32(pixels);tex.Apply(false,false);tex.filterMode=FilterMode.Bilinear;
   }
-  internal static void ClearClips(){foreach(var c in Clips.Values)foreach(var t in c.Frames)if(t)UnityEngine.Object.DestroyImmediate(t);Clips.Clear();}
-  internal static void Clear(){ClearClips();foreach(var t in Icons.Values)if(t)UnityEngine.Object.DestroyImmediate(t);Icons.Clear();}
+  internal static void ClearClips(){sampledFrame=null;sampledPixels=null;foreach(var c in Clips.Values)foreach(var t in c.Frames)if(t)UnityEngine.Object.DestroyImmediate(t);Clips.Clear();}
+  internal static void Clear(){NativeIcons.Restore();ClearClips();foreach(var t in Icons.Values)if(t)UnityEngine.Object.DestroyImmediate(t);Icons.Clear();}
   internal static string[] Names()=>IconArt.Names.Concat(IconNames()).ToArray();
  }
  // Bounded GIF87a/GIF89a reader: palette tables, transparency, disposal, LZW and interlace.

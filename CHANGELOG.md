@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.3.0 — Wallpaper Auto Cutter & original-slot icons
+
+- Crop a shared wallpaper to each real docked panel's coordinates, including the Project tree and asset grid; recompute as editor layouts change. Keep per-panel wallpaper mode and synchronized shared animation.
+- Apply reversible native Project caption text colors and optional contrast backing, fixing the dark grid-label style on dark wallpaper.
+- Replace Hierarchy icon presentation through native in-memory tree items (normal and selected). Use original-slot repaint-only Project icon replacements; optional side badges and photo thumbnail preservation.
+- Choose distinct icons for recognized Unity and SDK dock tabs using temporary editor title images; preserve original tab names and tooltips.
+- Include actual layout-coordinate regression tests and C# syntax validation in packaging, where .NET is available. Actual Unity compilation, native adapter behavior and VRChat build verification still require testing.
+
 ## 0.2.2 — Unity script compilation fix
 
 - Fix CS1654 in `Backdrop.cs`: pass scaled particle bounds to the compositor without modifying the read-only foreach struct variable.

@@ -13,7 +13,13 @@ namespace Nevermore {
   static readonly Dictionary<object,TreeBinding> Trees=new Dictionary<object,TreeBinding>();
   static readonly Dictionary<GUIStyle,NativeBinding> Native=new Dictionary<GUIStyle,NativeBinding>();
   static readonly Dictionary<VisualElement,ElementBinding> Elements=new Dictionary<VisualElement,ElementBinding>();
-  static readonly Dictionary<string,EditorWindow> Visible=new Dictionary<string,EditorWindow>();
+  sealed class Surface {
+   internal EditorWindow window; internal string kind; internal Rect region,canvas;
+  }
+  static readonly Dictionary<string,Surface> Surfaces=new Dictionary<string,Surface>();
+  static readonly Dictionary<EditorWindow,Rect> WindowRects=new Dictionary<EditorWindow,Rect>();
+  static readonly Dictionary<EditorWindow,Rect> Canvases=new Dictionary<EditorWindow,Rect>();
+  static double sharedClock,lastClockTick;
   static readonly HashSet<object> SeenTrees=new HashSet<object>();
   static readonly HashSet<GUIStyle> SeenNative=new HashSet<GUIStyle>();
   static readonly HashSet<VisualElement> SeenElements=new HashSet<VisualElement>();
@@ -50,20 +56,19 @@ namespace Nevermore {
    next=now+1.0/Mathf.Clamp(Store.Data.animationFPS,1,15);
    try{
     if(now>=scanAt){scanAt=now+.5;Scan(now);}
-    foreach(var pair in Visible){
-     if(!pair.Value)continue;
-     if(!Backdrops.TryGetValue(pair.Key,out var backdrop))continue;
-     var p=Workspace.For(pair.Key);
-     if(p==null||!p.enabled)continue;
-     bool awake=Animating(pair.Key);
-     // Updating a texture in place leaves native layout and event handlers intact.
-     if(backdrop.Update(p,pair.Value,now,awake)) {
+    double elapsed=lastClockTick==0?0:Math.Max(0,Math.Min(.25,now-lastClockTick));lastClockTick=now;
+    bool anyActive=false;foreach(var surface in Surfaces.Values)if(surface.window&&Animating(surface.kind)){anyActive=true;break;}
+    if(anyActive)sharedClock+=elapsed;
+    var dirtyWindows=new HashSet<EditorWindow>();
+    foreach(var pair in Surfaces){
+     var s=pair.Value;if(!s.window||!Backdrops.TryGetValue(pair.Key,out var backdrop))continue;
+     var p=Workspace.For(s.kind);if(p==null||!p.enabled)continue;
+     if(backdrop.Update(p,s.window,now,Animating(s.kind),s.region,s.canvas,sharedClock)){
       foreach(var element in Elements.Keys)if(element.style.backgroundImage.value.texture==backdrop.Texture)element.MarkDirtyRepaint();
-      foreach(var w in Resources.FindObjectsOfTypeAll<EditorWindow>()){
-       if(w&&Workspace.WindowKind(w.GetType())==pair.Key&&IsVisible(w))w.Repaint();
-      }
+      dirtyWindows.Add(s.window);
      }
     }
+    foreach(var window in dirtyWindows)if(window)window.Repaint();
    }catch(Exception e){Restore();Status="Adapter suspended: "+e.GetType().Name+": "+e.Message;next=now+2;}
   }
   static bool IsVisible(EditorWindow w){
@@ -76,40 +81,94 @@ namespace Nevermore {
    var focus=EditorWindow.focusedWindow;var mouse=EditorWindow.mouseOverWindow;
    return (focus&&Workspace.WindowKind(focus.GetType())==kind)||(mouse&&Workspace.WindowKind(mouse.GetType())==kind);
   }
-  static Backdrop Get(string kind,EditorWindow w,double now){
-   if(!Backdrops.TryGetValue(kind,out var b)){b=new Backdrop(kind);Backdrops.Add(kind,b);}
-   b.Update(Workspace.For(kind),w,now,Animating(kind));return b;
+  static Rect Union(Rect a,Rect b)=>Rect.MinMaxRect(Mathf.Min(a.xMin,b.xMin),Mathf.Min(a.yMin,b.yMin),Mathf.Max(a.xMax,b.xMax),Mathf.Max(a.yMax,b.yMax));
+  static object Container(EditorWindow w){
+   try{return Member(Member(w,"m_Parent"),"window")??w;}catch{return w;}
+  }
+  static Rect ScreenRect(EditorWindow w){
+   try{if(Member(Member(w,"m_Parent"),"screenPosition") is Rect r&&r.width>1&&r.height>1)return r;}catch{}
+   return w.position;
+  }
+  static void CollectLayout(EditorWindow[] windows){
+   WindowRects.Clear();Canvases.Clear();
+   var groups=new Dictionary<object,Rect>();var owners=new Dictionary<EditorWindow,object>();
+   foreach(var w in windows){
+    if(!w||!IsVisible(w)||Workspace.WindowKind(w.GetType())==null)continue;
+    var r=ScreenRect(w);if(r.width<=1||r.height<=1)continue;
+    object owner=Container(w);owners[w]=owner;WindowRects[w]=r;
+    groups[owner]=groups.TryGetValue(owner,out var bounds)?Union(bounds,r):r;
+   }
+   foreach(var pair in owners)Canvases[pair.Key]=groups[pair.Value];
+  }
+  static Rect LocalRegion(EditorWindow w,Rect local){
+   var full=WindowRects.TryGetValue(w,out var r)?r:ScreenRect(w);
+   if(local.width<=1||local.height<=1)return full;
+   float x0=Mathf.Clamp(local.xMin,0,full.width),x1=Mathf.Clamp(local.xMax,0,full.width);
+   float y0=Mathf.Clamp(local.yMin,0,full.height),y1=Mathf.Clamp(local.yMax,0,full.height);
+   return x1-x0>1&&y1-y0>1?new Rect(full.x+x0,full.y+y0,x1-x0,y1-y0):full;
+  }
+  static Rect ProjectRegion(EditorWindow w,string field){
+   try{if(Member(w,field) is Rect local)return LocalRegion(w,local);}catch{}
+   return WindowRects.TryGetValue(w,out var r)?r:ScreenRect(w);
+  }
+  static Rect ElementRegion(EditorWindow w,VisualElement e,VisualElement root){
+   var r=e.worldBound;var parent=root.worldBound;
+   return LocalRegion(w,new Rect(r.x-parent.x,r.y-parent.y,r.width,r.height));
+  }
+  static Backdrop Get(string surface,string kind,EditorWindow w,Rect region,double now){
+   string key=w.GetInstanceID()+"/"+surface;var full=WindowRects.TryGetValue(w,out var r)?r:ScreenRect(w);
+   var p=Workspace.For(kind);
+   var canvas=p.wallLayout=="Auto Cut"&&Canvases.TryGetValue(w,out var span)?span:full;
+   Surfaces[key]=new Surface{window=w,kind=kind,region=region,canvas=canvas};
+   if(!Backdrops.TryGetValue(key,out var b)){b=new Backdrop(kind+" "+surface);Backdrops.Add(key,b);}
+   if(b.Update(p,w,now,Animating(kind),region,canvas,sharedClock))w.Repaint();
+   return b;
+  }
+  internal static List<KeyValuePair<string,Rect>> LayoutPreview(){
+   var result=new List<KeyValuePair<string,Rect>>();
+   if(WindowRects.Count==0)return result;
+   EditorWindow anchor=null;foreach(var w in WindowRects.Keys){if(!w)continue;if(anchor==null)anchor=w;if(Workspace.WindowKind(w.GetType())=="Project"){anchor=w;break;}}
+   if(!anchor||!Canvases.TryGetValue(anchor,out var canvas))return result;
+   foreach(var pair in WindowRects){
+    if(!pair.Key||!Canvases.TryGetValue(pair.Key,out var bounds)||bounds!=canvas)continue;
+    var r=pair.Value;
+    result.Add(new KeyValuePair<string,Rect>(Workspace.WindowKind(pair.Key.GetType()),new Rect((r.x-canvas.x)/canvas.width,(r.y-canvas.y)/canvas.height,r.width/canvas.width,r.height/canvas.height)));
+   }
+   return result;
   }
   static void Scan(double now){
-   Reports.Clear();Visible.Clear();SeenTrees.Clear();SeenNative.Clear();SeenElements.Clear();
-   foreach(var w in Resources.FindObjectsOfTypeAll<EditorWindow>()){
-    if(!w||!IsVisible(w))continue;
+   Reports.Clear();Surfaces.Clear();SeenTrees.Clear();SeenNative.Clear();SeenElements.Clear();
+   var windows=Resources.FindObjectsOfTypeAll<EditorWindow>();CollectLayout(windows);ProjectLabels.BeginScan();
+   foreach(var w in windows){
+    if(!w||!WindowRects.TryGetValue(w,out var region))continue;
     string kind=Workspace.WindowKind(w.GetType());if(kind==null||kind=="Scene"||kind=="Game Controls")continue;
     var p=Workspace.For(kind);if(p==null||!p.enabled)continue;
-    Visible[kind]=w;
     try{
-     bool fresh=!Backdrops.ContainsKey(kind);var b=Get(kind,w,now);int attached=0;
+     bool fresh=!Backdrops.ContainsKey(w.GetInstanceID()+"/panel");var b=Get("panel",kind,w,region,now);int attached=0;
      if(Store.Data.scopedIMGUI){
       if(kind=="Hierarchy")attached+=BindTree(Member(Member(w,"m_SceneHierarchy"),"m_TreeView"),b);
       if(kind=="Project"){
-       attached+=BindTree(Member(w,"m_FolderTree"),b);
-       attached+=BindTree(Member(w,"m_AssetTree"),b);
-       attached+=BindNative(StaticStyle("UnityEditor.ObjectListArea","Styles","iconAreaBg"),b);
+       var folderTree=Member(w,"m_FolderTree");var assetTree=Member(w,"m_AssetTree");
+       if(folderTree!=null||assetTree!=null){
+        var treeBackground=Get("project-tree",kind,w,ProjectRegion(w,"m_TreeViewRect"),now);
+        attached+=BindTree(folderTree,treeBackground);attached+=BindTree(assetTree,treeBackground);
+       }
+       var listBackground=Get("project-assets",kind,w,ProjectRegion(w,"m_ListAreaRect"),now);
+       attached+=BindNative(StaticStyle("UnityEditor.ObjectListArea","Styles","iconAreaBg"),listBackground);
       }
       if(kind=="Console")attached+=BindNative(StaticStyle("UnityEditor.ConsoleWindow","Constants","Box"),b);
      }
-     // Inspector's actual scroll viewport and other real UI Toolkit content surfaces.
-     // Do not insert VisualElements or walk into opaque IMGUI and replace its draw order.
+     if(kind=="Project")ProjectLabels.Bind(p);
      if(kind=="Inspector"||kind=="Package Manager"||kind=="VRChat SDK"||kind=="Animator"||kind=="Animation"||kind=="Hierarchy"||kind=="Project"||kind=="Console")
-      attached+=BindToolkit(w,kind,b,p);
+      attached+=BindToolkit(w,kind,b,p,now);
      if(kind=="VRChat SDK")attached+=BindSdk(w,b,p);
-     if(fresh&&attached>0)w.Repaint();
-     Reports.Add(kind+": "+attached+" backdrop target(s)"+(attached==0?" — no compatible visible background surface found.":"; native visibility needs in-editor verification."));
-    }catch(Exception e){Reports.Add(kind+": "+e.GetType().Name+": "+e.Message);}
+     if(attached>0&&fresh)w.Repaint();
+     Reports.Add(kind+": "+attached+" backdrop target(s) • "+(p.wallLayout=="Auto Cut"?"Auto Cut":"Per panel")+(attached==0?" — no compatible visible background surface found.":""));
+    }catch(Exception ex){Reports.Add(kind+": "+ex.GetType().Name+": "+ex.Message);}
    }
-   Prune();
+   ProjectLabels.EndScan();Prune();
    applied=Trees.Count+Native.Count+Elements.Count>0;
-   Status="Native tree backgrounds: "+Trees.Count+" • Native style backgrounds: "+Native.Count+" • UI Toolkit surfaces: "+Elements.Count;
+   Status="Native trees: "+Trees.Count+" • Native backgrounds: "+Native.Count+" • UI Toolkit surfaces: "+Elements.Count+" • Project label styles: "+ProjectLabels.Count+" • Wallpaper slices: "+Surfaces.Count;
   }
   static int BindTree(object tree,Backdrop b){
    if(tree==null)return 0;
@@ -127,7 +186,7 @@ namespace Nevermore {
    SetStates(saved.Clone,b.Texture);return 1;
   }
   static int BindNative(GUIStyle style,Backdrop b){
-   if(style==null)return 0;
+   if(style==null||SeenNative.Contains(style))return 0;
    SeenNative.Add(style);
    if(!Native.TryGetValue(style,out var saved)){saved=new NativeBinding(style);Native.Add(style,saved);}
    SetStates(style,b.Texture);return 1;
@@ -141,7 +200,7 @@ namespace Nevermore {
     if(scaled==null||scaled.Length!=1||scaled[0]!=texture)state.scaledBackgrounds=new[]{texture};
    }
   }
-  static int BindToolkit(EditorWindow w,string kind,Backdrop b,PanelStyle p){
+  static int BindToolkit(EditorWindow w,string kind,Backdrop b,PanelStyle p,double now){
    var root=w.rootVisualElement;if(root==null||root.panel==null)return 0;
    var scrolls=root.Query<ScrollView>().ToList();
    int n=0;
@@ -153,12 +212,14 @@ namespace Nevermore {
     var list=root.Q(className:"unity-inspector-editors-list");
     if(list!=null)n+=BindElement(list,b,p,false);
    }
+   int viewportIndex=0;
    foreach(var scroll in scrolls){
     if(scroll==null||scroll.contentViewport==null)continue;
     // Do not theme tiny nested property arrays, dropdowns or side menus.
     if(scroll.resolvedStyle.width<root.resolvedStyle.width*.60f||scroll.resolvedStyle.height<root.resolvedStyle.height*.25f)continue;
     n+=BindElement(scroll,b,p,false);
-    n+=BindElement(scroll.contentViewport,b,p,true);
+    var viewport=viewportIndex<3?Get("viewport-"+(viewportIndex++),kind,w,ElementRegion(w,scroll.contentViewport,root),now):b;
+    n+=BindElement(scroll.contentViewport,viewport,p,true);
     n+=BindElement(scroll.contentContainer,b,p,false);
    }
    // This is a real root background (not a new layer), and can only be visible
@@ -216,14 +277,15 @@ namespace Nevermore {
    foreach(var key in new List<object>(Trees.Keys))if(!SeenTrees.Contains(key)){Trees[key].Restore();Trees.Remove(key);}
    foreach(var key in new List<GUIStyle>(Native.Keys))if(!SeenNative.Contains(key)){Native[key].Restore();Native.Remove(key);}
    foreach(var key in new List<VisualElement>(Elements.Keys))if(!SeenElements.Contains(key)){Elements[key].Restore();Elements.Remove(key);}
-   foreach(var key in new List<string>(Backdrops.Keys))if(!Visible.ContainsKey(key)){Backdrops[key].Dispose();Backdrops.Remove(key);}
+   foreach(var key in new List<string>(Backdrops.Keys))if(!Surfaces.ContainsKey(key)){Backdrops[key].Dispose();Backdrops.Remove(key);}
   }
   internal static void Restore(){
+   ProjectLabels.Restore();
    foreach(var b in Trees.Values)b.Restore();Trees.Clear();
    foreach(var b in Native.Values)b.Restore();Native.Clear();
    foreach(var b in Elements.Values)b.Restore();Elements.Clear();
    foreach(var b in Backdrops.Values)b.Dispose();Backdrops.Clear();
-   Visible.Clear();Reports.Clear();applied=false;next=scanAt=0;
+   Surfaces.Clear();WindowRects.Clear();Canvases.Clear();Reports.Clear();applied=false;next=scanAt=lastClockTick=0;
    UnityEditorInternal.InternalEditorUtility.RepaintAllViews();
   }
   sealed class TreeBinding{

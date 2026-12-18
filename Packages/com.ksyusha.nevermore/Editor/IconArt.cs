@@ -268,6 +268,6 @@ namespace Nevermore {
    var tex=new Texture2D(size,size,TextureFormat.RGBA32,false){name="Nevermore "+motif,hideFlags=HideFlags.HideAndDontSave,filterMode=FilterMode.Bilinear};
    tex.SetPixels32(pixels);tex.Apply(false,false);Cache[key]=tex;return tex;
   }
-  internal static void Clear(){foreach(var tex in Cache.Values)if(tex)UnityEngine.Object.DestroyImmediate(tex);Cache.Clear();}
+  internal static void Clear(){NativeIcons.Restore();foreach(var tex in Cache.Values)if(tex)UnityEngine.Object.DestroyImmediate(tex);Cache.Clear();}
  }
 }

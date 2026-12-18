@@ -9,7 +9,9 @@ namespace Nevermore {
   public float opacity=1,gradientOpacity=0,wallOpacity=.45f,wallZoom=1,wallX=.5f,wallY=.5f,rotation=0,brightness=1,contrast=1,saturation=1,blur=0,wallSpeed=1,wallInterval=20,effectSpeed=1,effectSize=1,effectOpacity=.65f,effectDirection=0;
   public int density=18;
   public string wallpaper="",fit="Crop",wallTint="#FFFFFF",effect="None",effectColor="#AA91CE",defaultIcon="Black Rose";
-  public bool wallRotate=false;
+  public bool wallRotate=false,tabIconOverride=false;
+  // Missing/empty values in older preferences retain safe defaults.
+  public string wallLayout="Per Panel", iconPlacement="Replace", tabIcon="Default", projectLabelMode="Auto", assetThumbnailMode="Keep Previews";
   public Color ColorOf(string value,Color fallback)=>Theme.Read(value,fallback);
   public static PanelStyle FromTheme(Theme t){
    Color panel=t.Panel,accent=t.Accent;
@@ -35,6 +37,10 @@ namespace Nevermore {
   internal static PanelStyle For(string name){
    var d=Store.Data;var custom=d.panels.Find(x=>x!=null&&x.panel==name);
    return custom==null||custom.inherit?d.globalStyle:custom;
+  }
+  internal static string TabIconFor(string name){
+   var custom=Store.Data.panels.Find(x=>x!=null&&x.panel==name);
+   return custom!=null&&custom.tabIconOverride?custom.tabIcon:For(name).tabIcon;
   }
   internal static PanelStyle Editable(string name){
    var d=Store.Data;if(name=="All Panels")return d.globalStyle;
