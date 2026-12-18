@@ -1,220 +1,179 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using UnityEditor;
 using UnityEngine;
 namespace Nevermore {
  internal sealed class Studio:EditorWindow {
-  static readonly string[] Pages={"Dashboard","Theme Library","Theme Creator","Icon Library","Wallpapers","Hierarchy & Project","Settings","About"};
-  int page, tone, iconIndex; string search="",customName="My Gothic Theme",markNote="";
-  bool markFavorite;string currentKey="";Color markColor=Color.white;
-  Theme draft;Vector2 scroll;Texture2D wallpaper;string loadedWallpaper="";
-  GUIStyle title,headline,muted,nav,swatch;
-  [MenuItem("Window/Nevermore Theme Studio",false,2100)] internal static void Open(){var w=GetWindow<Studio>("Nevermore");w.minSize=new Vector2(630,430);w.Show();}
-  internal static void OpenMarks(){Open();var w=GetWindow<Studio>();w.page=5;w.scroll=Vector2.zero;w.Repaint();}
-  void OnEnable(){draft=Store.Data.theme.Clone();Store.Changed+=Repaint;}
-  void OnDisable(){Store.Changed-=Repaint;DisposeWallpaper();}
-  void OnSelectionChange(){Repaint();}
-  void DisposeWallpaper(){if(wallpaper)DestroyImmediate(wallpaper);wallpaper=null;loadedWallpaper="";}
-  void MakeStyles(){
-   var t=Store.Data.theme; title=new GUIStyle(EditorStyles.boldLabel){fontSize=26,normal={textColor=t.Text},fixedHeight=35};
-   headline=new GUIStyle(EditorStyles.boldLabel){fontSize=14,normal={textColor=t.Text},wordWrap=true};
-   muted=new GUIStyle(EditorStyles.wordWrappedLabel){fontSize=11,normal={textColor=Color.Lerp(t.Text,t.Background,.25f)}};
-   nav=new GUIStyle(EditorStyles.miniButton){alignment=TextAnchor.MiddleLeft,fontSize=12,fixedHeight=30,padding=new RectOffset(9,5,3,3)};
-   swatch=new GUIStyle(EditorStyles.boldLabel){alignment=TextAnchor.MiddleCenter,fontSize=11,normal={textColor=t.Text},wordWrap=true};
+  static readonly string[] Pages={"Dashboard","Theme Library","Make Your Own Theme","Panel Customization","RGB Color Studio","Wallpaper Library","Icon Library","Icon Assignments","Particles & Effects","Performance","Compatibility","Diagnostics","Updates","About"};
+  int page,panelIndex,categoryIndex,iconPage;Vector2 scroll;string pendingIcon="",renameTo="",search="",iconSearch="",presetName="My Nevermore Theme",description="",creator="Ksyusha (Ксюша)",chosenIcon="Skull",note="",targetKey="";bool favoritesOnly,markFavorite,markGlow,ruleGlow;float markSize=16,markOpacity=1,ruleSize=16,ruleOpacity=1;Color markColor=Color.white,ruleColor=Color.white;UnityEngine.Object target;
+  GUIStyle title,heading,muted,nav;WorkspacePreset last;readonly List<WorkspacePreset> undo=new List<WorkspacePreset>(),redo=new List<WorkspacePreset>();
+  [MenuItem("Window/Nevermore Theme Studio",false,2100)] internal static void Open(){var w=GetWindow<Studio>("Nevermore");w.minSize=new Vector2(670,440);w.Show();}
+  internal static void OpenTarget(UnityEngine.Object obj){Open();var w=GetWindow<Studio>();w.target=obj;w.page=7;w.targetKey="";w.scroll=Vector2.zero;w.Repaint();}
+  void OnEnable(){last=Workspace.Capture("Undo","","");Store.Changed+=Repaint;}
+  void OnDisable(){Store.Changed-=Repaint;}
+  void OnSelectionChange(){if(page==7){target=Selection.activeObject;targetKey="";}Repaint();}
+  void Styles(){
+   var p=Store.Data.globalStyle;Color t=Theme.Read(p.text,Color.white);
+   title=new GUIStyle(EditorStyles.boldLabel){fontSize=25,normal={textColor=t},fixedHeight=34};heading=new GUIStyle(EditorStyles.boldLabel){fontSize=13,normal={textColor=t},wordWrap=true};
+   muted=new GUIStyle(EditorStyles.wordWrappedLabel){fontSize=11,normal={textColor=Color.Lerp(t,Theme.Read(p.background,Color.black),.25f)}};
+   nav=new GUIStyle(EditorStyles.miniButton){alignment=TextAnchor.MiddleLeft,fontSize=11,fixedHeight=26,padding=new RectOffset(8,5,2,2)};
   }
+  void Go(int index){page=index;scroll=Vector2.zero;}
   void OnGUI(){
-   var prefs=Store.Data;var theme=prefs.theme;MakeStyles();
-   EditorGUI.DrawRect(new Rect(0,0,position.width,position.height),theme.Background);
-   GUILayout.BeginHorizontal();
-   GUILayout.BeginVertical(GUILayout.Width(166));
-   GUILayout.Space(14);
-   GUILayout.BeginHorizontal();GUILayout.Space(10);GUILayout.Label(IconArt.Get("Black Rose",theme.Accent),GUILayout.Width(32),GUILayout.Height(32));GUILayout.Label("NEVERMORE",headline,GUILayout.Height(32));GUILayout.EndHorizontal();
-   GUILayout.Space(20);
-   for(int i=0;i<Pages.Length;i++){
-    var old=GUI.backgroundColor;GUI.backgroundColor=i==page?theme.Accent:theme.Panel;
-    GUILayout.BeginHorizontal();GUILayout.Space(8);
-    if(GUILayout.Button(Pages[i],nav)){page=i;scroll=Vector2.zero;if(page==2)draft=theme.Clone();}
-    GUILayout.Space(8);GUILayout.EndHorizontal();GUI.backgroundColor=old;
-   }
-   GUILayout.FlexibleSpace();
-   GUILayout.BeginHorizontal();GUILayout.Space(10);GUILayout.Label("Ksyusha (Ксюша)\n0.1.0 beta 2",muted);GUILayout.EndHorizontal();GUILayout.Space(12);GUILayout.EndVertical();
-   var divider=GUILayoutUtility.GetRect(1,position.height,GUILayout.Width(1));EditorGUI.DrawRect(divider,theme.Accent*.6f);
-   GUILayout.BeginVertical();
-   scroll=EditorGUILayout.BeginScrollView(scroll);
-   GUILayout.BeginVertical(GUILayout.ExpandWidth(true));GUILayout.Space(13);GUILayout.Label(Pages[page],title);GUILayout.Space(10);
-   switch(page){case 0:Dashboard();break;case 1:Library();break;case 2:Creator();break;case 3:Icons();break;case 4:Wallpapers();break;case 5:Marks();break;case 6:Settings();break;case 7:About();break;}
-   GUILayout.Space(20);GUILayout.EndVertical();
-   EditorGUILayout.EndScrollView();GUILayout.EndVertical();GUILayout.EndHorizontal();
+   var data=Store.Data;var profile=data.globalStyle;Styles();Color bg=Theme.Read(profile.background,Color.black),accent=Theme.Read(profile.accent,Color.magenta),panel=Theme.Read(profile.header,bg);
+   EditorGUI.DrawRect(new Rect(0,0,position.width,position.height),bg);
+   GUILayout.BeginHorizontal();GUILayout.BeginVertical(GUILayout.Width(173));GUILayout.Space(12);
+   GUILayout.BeginHorizontal();GUILayout.Space(8);GUILayout.Label(IconArt.Get("Skull",accent),GUILayout.Width(28),GUILayout.Height(28));GUILayout.Label("NEVERMORE",heading,GUILayout.Height(28));GUILayout.EndHorizontal();
+   GUILayout.Space(12);
+   for(int i=0;i<Pages.Length;i++){GUILayout.BeginHorizontal();GUILayout.Space(7);var old=GUI.backgroundColor;GUI.backgroundColor=page==i?accent:panel;if(GUILayout.Button(Pages[i],nav))Go(i);GUI.backgroundColor=old;GUILayout.Space(7);GUILayout.EndHorizontal();}
+   GUILayout.FlexibleSpace();GUILayout.BeginHorizontal();GUILayout.Space(9);GUILayout.Label("Ksyusha (Ксюша)\n0.2.0 beta 1",muted);GUILayout.EndHorizontal();GUILayout.Space(9);GUILayout.EndVertical();
+   Rect divider=GUILayoutUtility.GetRect(1,position.height,GUILayout.Width(1));EditorGUI.DrawRect(divider,panel);
+   GUILayout.BeginVertical();scroll=EditorGUILayout.BeginScrollView(scroll);GUILayout.BeginVertical();GUILayout.Space(12);GUILayout.Label(Pages[page],title);
+   switch(page){case 0:Dashboard();break;case 1:ThemeLibrary();break;case 2:Creator();break;case 3:PanelCustomization();break;case 4:ColorStudio();break;case 5:Wallpapers();break;case 6:Icons();break;case 7:Assignments();break;case 8:Effects();break;case 9:Performance();break;case 10:Compatibility();break;case 11:Diagnostics();break;case 12:Updates();break;case 13:About();break;}
+   GUILayout.Space(18);GUILayout.EndVertical();EditorGUILayout.EndScrollView();GUILayout.EndVertical();GUILayout.EndHorizontal();
   }
+  void Remember(){
+   if(last!=null){undo.Add(last);if(undo.Count>25)undo.RemoveAt(0);}
+   redo.Clear();last=Workspace.Capture("Undo","","");Store.Live();
+  }
+  void Undo(){
+   if(undo.Count==0)return;redo.Add(Workspace.Capture("Redo","",""));var state=undo[undo.Count-1];undo.RemoveAt(undo.Count-1);Workspace.Apply(state);last=Workspace.Capture("Undo","","");
+  }
+  void Redo(){
+   if(redo.Count==0)return;undo.Add(Workspace.Capture("Undo","",""));var state=redo[redo.Count-1];redo.RemoveAt(redo.Count-1);Workspace.Apply(state);last=Workspace.Capture("Undo","","");
+  }
+  void History(){GUILayout.BeginHorizontal();using(new EditorGUI.DisabledScope(undo.Count==0)){if(GUILayout.Button("Undo"))Undo();}using(new EditorGUI.DisabledScope(redo.Count==0)){if(GUILayout.Button("Redo"))Redo();}GUILayout.EndHorizontal();}
   void Dashboard(){
-   var prefs=Store.Data;GUILayout.Label("Style your actual Unity workspace.",headline);
-   GUILayout.Label("Theme: "+prefs.theme.name+" • "+(prefs.enabled?"Styling active":"Styling disabled"),muted);
-   Preview(prefs.theme);
-   EditorGUILayout.HelpBox("Hierarchy and Project badges use Unity's supported editor callbacks. Experimental IMGUI and UI Toolkit adapters recolor supported editor controls and toolbar elements. Native OS menus and some internal Unity surfaces cannot be reliably recolored.",MessageType.Info);
-   if(GUILayout.Button("Browse all 28 themes",GUILayout.Height(30))){page=1;scroll=Vector2.zero;}
-   if(GUILayout.Button(prefs.enabled?"Disable editor styling":"Enable editor styling",GUILayout.Height(30))){prefs.enabled=!prefs.enabled;Store.Save();}
+   var d=Store.Data;GUILayout.Label("Your actual Unity workspace",heading);GUILayout.Label("Current palette: "+d.theme.name,muted);GUILayout.Label(UiToolkitStyling.Status,muted);
+   EditorGUI.BeginChangeCheck();d.enabled=EditorGUILayout.ToggleLeft("Enable Nevermore",d.enabled);d.workspaceStyling=EditorGUILayout.ToggleLeft("Apply palettes and wallpapers to supported editor panels",d.workspaceStyling);if(EditorGUI.EndChangeCheck())Store.Save();
+   if(GUILayout.Button("Customize a real panel",GUILayout.Height(30)))Go(3);
+   if(GUILayout.Button("Choose a gothic theme",GUILayout.Height(30)))Go(1);
+   if(GUILayout.Button("Change selected asset or object icon",GUILayout.Height(30))){target=Selection.activeObject;targetKey="";Go(7);}
+   EditorGUILayout.HelpBox("Beta: panel attachment is shown in Diagnostics. Dedicated native IMGUI and UI Toolkit adapters render actual editor controls where supported; opaque internal rendering may limit some surfaces. Scene/Game camera pixels and native macOS menus are not modified.",MessageType.Info);
+   if(GUILayout.Button("Emergency restore Unity defaults",GUILayout.Height(28)))Disable();
   }
-  void Preview(Theme theme){
-   Rect r=GUILayoutUtility.GetRect(360,155,GUILayout.ExpandWidth(true));EditorGUI.DrawRect(r,theme.Panel);var inner=new Rect(r.x+5,r.y+5,r.width-10,r.height-10);EditorGUI.DrawRect(inner,theme.Background);
-   DrawWallpaper(inner);
-   var header=new Rect(inner.x+10,inner.y+10,inner.width-20,32);EditorGUI.DrawRect(header,theme.Panel);
-   GUI.DrawTexture(new Rect(header.x+6,header.y+4,24,24),IconArt.Get("Skull",theme.Accent));
-   GUI.Label(new Rect(header.x+36,header.y+4,header.width-40,24),"Hierarchy     Inspector     Project",new GUIStyle(EditorStyles.boldLabel){normal={textColor=theme.Text}});
-   string[] names={"Black Rose","Coffin","Bat","Broken Heart"};
-   for(int i=0;i<4;i++){
-    var row=new Rect(inner.x+10,header.yMax+7+i*20,inner.width-20,18);if(i==1)EditorGUI.DrawRect(row,new Color(theme.Accent.r,theme.Accent.g,theme.Accent.b,.24f));
-    GUI.DrawTexture(new Rect(row.x+3,row.y,17,17),IconArt.Get(names[i],theme.Accent));
-    GUI.Label(new Rect(row.x+25,row.y,row.width-28,18),names[i],new GUIStyle(EditorStyles.label){normal={textColor=theme.Text}});
-   }
-  }
-  void Library(){
+  void ApplyTheme(Theme t){if(last!=null){undo.Add(last);if(undo.Count>25)undo.RemoveAt(0);}redo.Clear();Workspace.ApplyTheme(t);last=Workspace.Capture("Undo","","");}
+  void ThemeLibrary(){
    search=EditorGUILayout.TextField("Search",search);
-   int cols=Mathf.Max(1,Mathf.FloorToInt((position.width-195)/148));int col=0;bool row=false;
-   foreach(var item in MergeThemes()){
-    if(!string.IsNullOrEmpty(search)&&item.name.IndexOf(search,StringComparison.OrdinalIgnoreCase)<0)continue;
-    if(col==0){GUILayout.BeginHorizontal();row=true;}
-    GUILayout.BeginVertical(GUILayout.Width(138));
-    var r=GUILayoutUtility.GetRect(135,75,GUILayout.Width(135));EditorGUI.DrawRect(r,item.Background);EditorGUI.DrawRect(new Rect(r.x+5,r.y+5,r.width-10,r.height-10),item.Panel);
-    GUI.DrawTexture(new Rect(r.x+53,r.y+8,30,30),IconArt.Get("Black Rose",item.Accent));
-    for(int j=0;j<3;j++)EditorGUI.DrawRect(new Rect(r.x+15+j*36,r.y+50,32,12),j==0?item.Background:j==1?item.Accent:item.Text);
-    GUILayout.Label(item.name,swatch,GUILayout.Height(32));if(GUILayout.Button("Apply",GUILayout.Height(24))){Store.Data.theme=item.Clone();Store.Data.enabled=true;Store.Save();draft=item.Clone();}
-    GUILayout.EndVertical();col++;if(col==cols){GUILayout.EndHorizontal();row=false;col=0;}
-   }
-   if(row)GUILayout.EndHorizontal();
-  }
-  System.Collections.Generic.IEnumerable<Theme> MergeThemes(){foreach(var t in Themes.All)yield return t;foreach(var t in Store.Data.customs)if(t!=null)yield return t;}
-  string EditColor(string caption,string raw,Color fallback){
-   GUILayout.BeginHorizontal();GUILayout.Label(caption,GUILayout.Width(92));string next=EditorGUILayout.TextField(raw??"",GUILayout.MinWidth(75));var color=Theme.Read(next,fallback);var changed=EditorGUILayout.ColorField(GUIContent.none,color,true,false,false,GUILayout.Width(65));GUILayout.EndHorizontal();
-   return changed!=color?Theme.Hex(changed):next;
+   var list=Themes.All.Concat(Store.Data.customs).Where(x=>x!=null&&(string.IsNullOrWhiteSpace(search)||x.name.IndexOf(search,StringComparison.OrdinalIgnoreCase)>=0)).ToArray();
+   GUILayout.Label(list.Length+" palettes matching your search",muted);int columns=Mathf.Max(1,Mathf.FloorToInt((position.width-205)/142));int col=0;
+   foreach(var t in list){if(col==0)GUILayout.BeginHorizontal();GUILayout.BeginVertical(GUILayout.Width(132));Rect r=GUILayoutUtility.GetRect(126,66,GUILayout.Width(126));EditorGUI.DrawRect(r,t.Background);EditorGUI.DrawRect(new Rect(r.x+4,r.y+4,r.width-8,r.height-8),t.Panel);GUI.DrawTexture(new Rect(r.x+47,r.y+5,31,31),IconArt.Get(t.icon,t.Accent));EditorGUI.DrawRect(new Rect(r.x+10,r.y+48,31,9),t.Background);EditorGUI.DrawRect(new Rect(r.x+47,r.y+48,31,9),t.Accent);EditorGUI.DrawRect(new Rect(r.x+84,r.y+48,31,9),t.Text);GUILayout.Label(t.name,muted,GUILayout.Height(30));if(GUILayout.Button("Apply palette"))ApplyTheme(t);GUILayout.EndVertical();if(++col==columns){GUILayout.EndHorizontal();col=0;}}
+   if(col!=0)GUILayout.EndHorizontal();
+   if(Store.Data.presets.Count>0){GUILayout.Space(12);GUILayout.Label("Saved workspace themes",heading);foreach(var preset in Store.Data.presets.ToArray()){if(preset==null)continue;GUILayout.BeginHorizontal();GUILayout.Label(preset.name,heading);if(GUILayout.Button("Apply",GUILayout.Width(55))){Workspace.Apply(preset);last=Workspace.Capture("Undo","","");}if(GUILayout.Button("Duplicate",GUILayout.Width(75))){var copy=JsonUtility.FromJson<WorkspacePreset>(JsonUtility.ToJson(preset));copy.name+=" copy";Store.Data.presets.Add(copy);Store.Save();}if(GUILayout.Button("Delete",GUILayout.Width(55))&&EditorUtility.DisplayDialog("Delete preset?",preset.name,"Delete","Cancel")){Store.Data.presets.Remove(preset);Store.Save();}GUILayout.EndHorizontal();}}
   }
   void Creator(){
-   if(draft==null)draft=Store.Data.theme.Clone();
-   draft.name=EditorGUILayout.TextField("Theme name",draft.name);
-   draft.background=EditColor("Background",draft.background,draft.Background);draft.panel=EditColor("Panels",draft.panel,draft.Panel);
-   draft.accent=EditColor("Accent",draft.accent,draft.Accent);draft.text=EditColor("Text",draft.text,draft.Text);
-   Preview(draft);
-   if(GUILayout.Button("Apply preview to editor",GUILayout.Height(30))){Store.Data.theme=draft.Clone();Store.Data.enabled=true;Store.Save();}
-   customName=EditorGUILayout.TextField("Save preset as",customName);
-   if(GUILayout.Button("Save custom preset")&&!string.IsNullOrWhiteSpace(customName)){
-    var saved=draft.Clone();saved.name=customName.Trim();Store.Data.customs.RemoveAll(x=>x!=null&&x.name==saved.name);Store.Data.customs.Add(saved);Store.Save();
+   GUILayout.Label("Edit your current live workspace, then save it as a complete theme.",muted);History();
+   presetName=EditorGUILayout.TextField("Name",presetName);creator=EditorGUILayout.TextField("Creator",creator);GUILayout.Label("Description",heading);description=EditorGUILayout.TextArea(description,GUILayout.MinHeight(48));
+   if(GUILayout.Button("Save / update workspace theme",GUILayout.Height(29))&&!string.IsNullOrWhiteSpace(presetName)){var p=Workspace.Capture(presetName.Trim(),description,creator);Store.Data.presets.RemoveAll(x=>x!=null&&x.name==p.name);Store.Data.presets.Add(p);Store.Save();}
+   renameTo=EditorGUILayout.TextField("Rename saved theme to",renameTo);if(GUILayout.Button("Rename saved theme")){var preset=Store.Data.presets.Find(x=>x!=null&&x.name==presetName);if(preset==null||string.IsNullOrWhiteSpace(renameTo)||Store.Data.presets.Any(x=>x!=null&&x.name==renameTo))EditorUtility.DisplayDialog("Rename","Enter an existing name above and a new unique name below.","OK");else{preset.name=renameTo.Trim();presetName=preset.name;renameTo="";Store.Save();}}
+   if(GUILayout.Button("Edit individual panels"))Go(3);if(GUILayout.Button("Edit icon assignments"))Go(7);if(GUILayout.Button("Edit wallpapers"))Go(5);
+   GUILayout.Space(8);
+   if(GUILayout.Button("Export portable .zip theme")){
+    string file=EditorUtility.SaveFilePanel("Export Nevermore theme","",presetName,"zip");if(!string.IsNullOrEmpty(file))Try(()=>ThemeBundle.Export(file,Workspace.Capture(presetName,description,creator)));
    }
-   GUILayout.BeginHorizontal();
-   if(GUILayout.Button("Import theme JSON")){
-    var path=EditorUtility.OpenFilePanel("Import Nevermore theme","","json");
-    if(!string.IsNullOrEmpty(path))try{
-     if(new FileInfo(path).Length>1024*1024)throw new Exception("Theme file too large.");
-     var candidate=JsonUtility.FromJson<Theme>(File.ReadAllText(path));if(candidate==null||string.IsNullOrWhiteSpace(candidate.name))throw new Exception("Invalid theme.");
-     draft=candidate;customName=candidate.name;
-    }catch(Exception e){EditorUtility.DisplayDialog("Import failed",e.Message,"OK");}
-   }
-   if(GUILayout.Button("Export theme JSON")){
-    var path=EditorUtility.SaveFilePanel("Export Nevermore theme","",draft.name,"json");
-    if(!string.IsNullOrEmpty(path))try{File.WriteAllText(path,JsonUtility.ToJson(draft,true));}catch(Exception e){EditorUtility.DisplayDialog("Export failed",e.Message,"OK");}
-   }
-   GUILayout.EndHorizontal();
-   if(GUILayout.Button("Delete saved preset named above")&&EditorUtility.DisplayDialog("Remove preset?","Remove matching custom preset from your library?","Remove","Cancel")){Store.Data.customs.RemoveAll(x=>x!=null&&x.name==customName);Store.Save();}
+   if(GUILayout.Button("Import portable .zip theme")){string file=EditorUtility.OpenFilePanel("Import Nevermore theme","","zip");if(!string.IsNullOrEmpty(file))Try(()=>{var preset=ThemeBundle.Import(file);Store.Data.presets.Add(preset);Workspace.Apply(preset);last=Workspace.Capture("Undo","","");});}
+   GUILayout.BeginHorizontal();if(GUILayout.Button("Export settings JSON")){string file=EditorUtility.SaveFilePanel("Export settings","",presetName,"json");if(!string.IsNullOrEmpty(file))Try(()=>File.WriteAllText(file,JsonUtility.ToJson(Workspace.Capture(presetName,description,creator),true)));}
+   if(GUILayout.Button("Import settings JSON")){string file=EditorUtility.OpenFilePanel("Import settings","","json");if(!string.IsNullOrEmpty(file))Try(()=>{if(new FileInfo(file).Length>1024*1024)throw new Exception("Theme too large.");var pre=JsonUtility.FromJson<WorkspacePreset>(File.ReadAllText(file));if(pre==null||pre.global==null)throw new Exception("Invalid workspace theme.");Workspace.Apply(pre);last=Workspace.Capture("Undo","","");});}GUILayout.EndHorizontal();
   }
-  void Icons(){
-   GUILayout.Label("45 original motifs • eight color variants • 360 motif/color combinations",muted);
-   tone=Mathf.Clamp(EditorGUILayout.IntSlider("Color variant",tone,0,IconArt.Tones.Length-1),0,IconArt.Tones.Length-1);
-   int count=Mathf.Max(2,Mathf.FloorToInt((position.width-195)/94));int col=0;bool row=false;
-   foreach(var name in IconArt.Names){
-    if(col==0){GUILayout.BeginHorizontal();row=true;}
-    GUILayout.BeginVertical(GUILayout.Width(88));var r=GUILayoutUtility.GetRect(52,45,GUILayout.Width(88));
-    EditorGUI.DrawRect(r,Store.Data.theme.Panel);GUI.DrawTexture(new Rect(r.x+22,r.y+2,43,43),IconArt.Get(name,IconArt.Tones[tone]));
-    GUILayout.Label(name,swatch,GUILayout.Height(27));
-    if(GUILayout.Button("Use")){iconIndex=Array.IndexOf(IconArt.Names,name);markColor=IconArt.Tones[tone];page=5;currentKey=Store.ObjectKey(Selection.activeObject);var selectedMark=Store.Find(currentKey);markNote=selectedMark?.note??"";markFavorite=selectedMark?.favorite??false;scroll=Vector2.zero;}
-    GUILayout.EndVertical();if(++col==count){GUILayout.EndHorizontal();col=0;row=false;}
+  PanelStyle PickPanel(){
+   panelIndex=EditorGUILayout.Popup("Target editor panel",Mathf.Clamp(panelIndex,0,Workspace.Panels.Length-1),Workspace.Panels);
+   var profile=Workspace.Editable(Workspace.Panels[panelIndex]);
+   if(panelIndex!=0){EditorGUI.BeginChangeCheck();bool inherit=EditorGUILayout.ToggleLeft("Inherit global theme",profile.inherit);if(EditorGUI.EndChangeCheck()){if(!inherit&&profile.inherit){var copy=Store.Data.globalStyle.Clone();copy.panel=Workspace.Panels[panelIndex];copy.inherit=false;Store.Data.panels.RemoveAll(x=>x.panel==copy.panel);Store.Data.panels.Add(copy);profile=copy;}else profile.inherit=inherit;Remember();}}
+   return profile;
+  }
+  void PanelCustomization(){
+   var panel=PickPanel();History();using(new EditorGUI.DisabledScope(panel.inherit)){
+    EditorGUI.BeginChangeCheck();panel.enabled=EditorGUILayout.ToggleLeft("Style this panel",panel.enabled);panel.wallpaperEnabled=EditorGUILayout.ToggleLeft("Wallpaper in this panel",panel.wallpaperEnabled);panel.effectsEnabled=EditorGUILayout.ToggleLeft("Effects in this panel",panel.effectsEnabled);
+    panel.background=ColorControl("Background",panel.background,false);panel.header=ColorControl("Headers",panel.header,false);panel.text=ColorControl("Text",panel.text,false);panel.accent=ColorControl("Accent",panel.accent,false);panel.icon=ColorControl("Icon color",panel.icon,false);
+    panel.opacity=EditorGUILayout.Slider("Panel opacity",panel.opacity,0.1f,1);panel.gradient=ColorControl("Gradient tint",panel.gradient,false);panel.gradientOpacity=EditorGUILayout.Slider("Gradient strength",panel.gradientOpacity,0,1);
+    if(EditorGUI.EndChangeCheck())Remember();
+    if(GUILayout.Button("Open complete RGB controls"))Go(4);if(GUILayout.Button("Assign wallpaper"))Go(5);
+    if(GUILayout.Button("Reset this panel to theme")){var copy=PanelStyle.FromTheme(Store.Data.theme);copy.panel=panel.panel;if(panelIndex==0)Store.Data.globalStyle=copy;else{Store.Data.panels.RemoveAll(x=>x.panel==copy.panel);Store.Data.panels.Add(copy);}Remember();}
    }
-   if(row)GUILayout.EndHorizontal();
   }
-  void EnsureWallpaper(){
-   var prefs=Store.Data;
-   if(prefs.lowMemory||string.IsNullOrEmpty(prefs.wallpaper)){DisposeWallpaper();return;}
-   if(wallpaper&&loadedWallpaper==prefs.wallpaper)return;DisposeWallpaper();
-   try{
-    if(!File.Exists(prefs.wallpaper))return;
-    if(new FileInfo(prefs.wallpaper).Length>24*1024*1024)return;
-    wallpaper=new Texture2D(2,2){hideFlags=HideFlags.HideAndDontSave};
-    if(!wallpaper.LoadImage(File.ReadAllBytes(prefs.wallpaper),true)){DisposeWallpaper();return;}
-    if(wallpaper.width>4096||wallpaper.height>4096){DisposeWallpaper();return;}loadedWallpaper=prefs.wallpaper;
-   }catch{DisposeWallpaper();}
+  string ColorControl(string name,string raw,bool advanced){
+   var color=Theme.Read(raw,Color.white);GUILayout.BeginHorizontal();GUILayout.Label(name,GUILayout.Width(105));
+   string next=EditorGUILayout.TextField(raw??"#FFFFFF",GUILayout.MinWidth(85));var parsed=Theme.Read(next,color);
+   var picker=EditorGUILayout.ColorField(GUIContent.none,parsed,true,true,false,GUILayout.Width(58));GUILayout.EndHorizontal();
+   if(picker!=parsed)return "#"+ColorUtility.ToHtmlStringRGBA(picker);
+   if(advanced){EditorGUI.indentLevel++;float r=EditorGUILayout.Slider("R",parsed.r,0,1),g=EditorGUILayout.Slider("G",parsed.g,0,1),b=EditorGUILayout.Slider("B",parsed.b,0,1);float a=EditorGUILayout.Slider("Opacity",parsed.a,0,1);Color rgb=new Color(r,g,b,a);Color.RGBToHSV(rgb,out float h,out float s,out float v);float hn=EditorGUILayout.Slider("Hue",h,0,1),sn=EditorGUILayout.Slider("Saturation",s,0,1),vn=EditorGUILayout.Slider("Value",v,0,1);EditorGUI.indentLevel--;if(hn!=h||sn!=s||vn!=v){rgb=Color.HSVToRGB(hn,sn,vn);rgb.a=a;}if(rgb!=parsed)return "#"+ColorUtility.ToHtmlStringRGBA(rgb);}
+   return next;
   }
-  void DrawWallpaper(Rect target){
-   EnsureWallpaper();if(!wallpaper)return;
-   var prefs=Store.Data;var old=GUI.color;
-   GUI.BeginGroup(target);
-   var dest=new Rect(0,0,target.width,target.height);
-   float zoom=prefs.wallpaperZoom;dest.width*=zoom;dest.height*=zoom;dest.x=(target.width-dest.width)*prefs.wallX;dest.y=(target.height-dest.height)*prefs.wallY;
-   GUI.color=new Color(1,1,1,prefs.wallpaperOpacity);GUI.DrawTexture(dest,wallpaper,prefs.wallFit=="Fit"?ScaleMode.ScaleToFit:prefs.wallFit=="Stretch"?ScaleMode.StretchToFill:ScaleMode.ScaleAndCrop,true);
-   GUI.color=old;GUI.EndGroup();
+  bool expandedRGB=true;int rgbField;
+  static readonly string[] ColorFields={"Background","Header","Text","Selected object","Hover","Button","Border","Scrollbar","Search field","Folder / asset icon","Active tab","Inactive tab","Accent","Separator","Gradient"};
+  void ColorStudio(){
+   var p=PickPanel();History();GUILayout.Label("Choose a surface, tune RGB / HSV or paste a HEX value. Changes apply live.",muted);
+   using(new EditorGUI.DisabledScope(p.inherit)){
+    rgbField=EditorGUILayout.Popup("Surface",rgbField,ColorFields);expandedRGB=EditorGUILayout.ToggleLeft("Show RGB / HSV sliders",expandedRGB);
+    string[] values={p.background,p.header,p.text,p.selection,p.hover,p.button,p.border,p.scrollbar,p.search,p.icon,p.activeTab,p.inactiveTab,p.accent,p.separator,p.gradient};
+    EditorGUI.BeginChangeCheck();values[rgbField]=ColorControl(ColorFields[rgbField],values[rgbField],expandedRGB);if(EditorGUI.EndChangeCheck()){p.background=values[0];p.header=values[1];p.text=values[2];p.selection=values[3];p.hover=values[4];p.button=values[5];p.border=values[6];p.scrollbar=values[7];p.search=values[8];p.icon=values[9];p.activeTab=values[10];p.inactiveTab=values[11];p.accent=values[12];p.separator=values[13];p.gradient=values[14];Remember();}
+    GUILayout.Label("Live palette",heading);for(int i=0;i<values.Length;i++){GUILayout.BeginHorizontal();Rect r=GUILayoutUtility.GetRect(35,16,GUILayout.Width(35));EditorGUI.DrawRect(r,Theme.Read(values[i],Color.white));GUILayout.Label(ColorFields[i],muted);GUILayout.Label(values[i],muted);GUILayout.EndHorizontal();}
+   }
   }
   void Wallpapers(){
-   var prefs=Store.Data;GUILayout.Label("Custom artwork in Nevermore previews (not Unity's global native window backgrounds).",muted);
-   if(GUILayout.Button("Import a PNG or JPG wallpaper",GUILayout.Height(28))){
-    var src=EditorUtility.OpenFilePanel("Choose wallpaper","","png,jpg,jpeg");
-    if(!string.IsNullOrEmpty(src))try{
-     if(new FileInfo(src).Length>24*1024*1024)throw new Exception("Maximum file size is 24 MB.");
-     var probe=new Texture2D(2,2);try{if(!probe.LoadImage(File.ReadAllBytes(src),true)||probe.width>4096||probe.height>4096)throw new Exception("Use a valid PNG or JPG up to 4096×4096.");}finally{DestroyImmediate(probe);}
-     Directory.CreateDirectory(Store.Root);var dest=Path.Combine(Store.Root,"wallpaper"+Path.GetExtension(src));if(Path.GetFullPath(src)!=Path.GetFullPath(dest))File.Copy(src,dest,true);
-     prefs.wallpaper=dest;DisposeWallpaper();Store.Save();
-    }catch(Exception e){EditorUtility.DisplayDialog("Wallpaper import failed",e.Message,"OK");}
+   var p=PickPanel();using(new EditorGUI.DisabledScope(p.inherit)){
+    EditorGUILayout.HelpBox("PNG/JPG, bounded GIF (up to 512×512, 24 frames) or an image sequence. Background layers attach to real UI Toolkit windows and are drawn before scoped IMGUI rendering. Opaque internal pixels may still be unsupported; see Diagnostics.",MessageType.Info);
+    if(GUILayout.Button("Import PNG, JPEG or GIF",GUILayout.Height(28))){var file=EditorUtility.OpenFilePanel("Choose wallpaper","","");if(!string.IsNullOrEmpty(file))Try(()=>{p.wallpaper=MediaAssets.ImportWallpaper(file);p.wallpaperEnabled=true;Remember();});}
+    if(GUILayout.Button("Import animated image sequence folder")){var folder=EditorUtility.OpenFolderPanel("Choose a folder of PNG/JPG frames","","");if(!string.IsNullOrEmpty(folder))Try(()=>{p.wallpaper=MediaAssets.ImportSequence(folder);p.wallpaperEnabled=true;Remember();});}
+    if(GUILayout.Button("Use built-in theme wallpaper")){p.wallpaper="builtin:"+Store.Data.theme.name;p.wallpaperEnabled=true;Remember();}
+    if(Directory.Exists(MediaAssets.WallDir)){var files=Directory.GetFileSystemEntries(MediaAssets.WallDir).Take(80).ToArray();int index=Array.IndexOf(files,p.wallpaper);int choice=EditorGUILayout.Popup("Wallpaper library",Mathf.Max(0,index+1),new[]{"None"}.Concat(files.Select(Path.GetFileName)).ToArray());if(choice!=Mathf.Max(0,index+1)){p.wallpaper=choice==0?"":files[choice-1];Remember();}}
+    EditorGUI.BeginChangeCheck();p.wallpaperEnabled=EditorGUILayout.ToggleLeft("Show in actual panel",p.wallpaperEnabled);p.wallOpacity=EditorGUILayout.Slider("Opacity",p.wallOpacity,0,1);p.wallZoom=EditorGUILayout.Slider("Zoom",p.wallZoom,1,3);p.wallX=EditorGUILayout.Slider("Horizontal position",p.wallX,0,1);p.wallY=EditorGUILayout.Slider("Vertical position",p.wallY,0,1);p.rotation=EditorGUILayout.Slider("Rotation",p.rotation,-180,180);
+    string[] fit={"Crop","Fit","Stretch"};p.fit=fit[EditorGUILayout.Popup("Fit",Mathf.Max(0,Array.IndexOf(fit,p.fit)),fit)];p.blur=EditorGUILayout.Slider("Blur",p.blur,0,4);p.brightness=EditorGUILayout.Slider("Brightness",p.brightness,0,2);p.contrast=EditorGUILayout.Slider("Contrast",p.contrast,0,2);p.saturation=EditorGUILayout.Slider("Saturation",p.saturation,0,2);p.wallTint=ColorControl("Tint",p.wallTint,false);p.wallSpeed=EditorGUILayout.Slider("Animation speed",p.wallSpeed,.1f,3);p.wallRotate=EditorGUILayout.Toggle("Slideshow rotation",p.wallRotate);if(p.wallRotate)p.wallInterval=EditorGUILayout.Slider("Seconds / picture",p.wallInterval,1,90);
+    if(EditorGUI.EndChangeCheck())Remember();if(GUILayout.Button("Remove wallpaper from panel")){p.wallpaper="";Remember();}
+    GUILayout.Label(string.IsNullOrEmpty(p.wallpaper)?"No wallpaper assigned":p.wallpaper.StartsWith("builtin:")?p.wallpaper.Substring(8):Path.GetFileName(p.wallpaper),muted);
    }
-   EditorGUI.BeginChangeCheck();prefs.wallpaperOpacity=EditorGUILayout.Slider("Opacity",prefs.wallpaperOpacity,0,1);prefs.wallpaperZoom=EditorGUILayout.Slider("Zoom",prefs.wallpaperZoom,1,2);
-   prefs.wallX=EditorGUILayout.Slider("Position X",prefs.wallX,0,1);prefs.wallY=EditorGUILayout.Slider("Position Y",prefs.wallY,0,1);
-   string[] modes={"Crop","Fit","Stretch"};prefs.wallFit=modes[EditorGUILayout.Popup("Fit",Mathf.Max(0,Array.IndexOf(modes,prefs.wallFit)),modes)];
-   if(EditorGUI.EndChangeCheck())Store.Save();Preview(prefs.theme);
-   if(GUILayout.Button("Remove wallpaper")){prefs.wallpaper="";DisposeWallpaper();Store.Save();}
   }
-  void Marks(){
-   var prefs=Store.Data;
-   GUILayout.Label("Select a saved scene GameObject or project asset to give it a custom icon, color, note, or favorite star.",muted);
-   var obj=Selection.activeObject;var key=Store.ObjectKey(obj);
-   GUILayout.Label(obj?obj.name:"Nothing selected",headline);
-   if(key!=currentKey){
-    currentKey=key;var saved=Store.Find(key);iconIndex=saved==null?0:Mathf.Max(0,Array.IndexOf(IconArt.Names,saved.icon));markNote=saved?.note??"";markFavorite=saved?.favorite??false;markColor=Theme.Read(saved?.color,prefs.theme.Accent);
-   }
-   if(string.IsNullOrEmpty(key)){EditorGUILayout.HelpBox("Select a project asset or save your scene before assigning a persistent mark.",MessageType.Info);return;}
-   iconIndex=EditorGUILayout.Popup("Icon",Mathf.Clamp(iconIndex,0,IconArt.Names.Length-1),IconArt.Names);
-   var r=GUILayoutUtility.GetRect(64,64,GUILayout.Width(64));EditorGUI.DrawRect(r,prefs.theme.Panel);GUI.DrawTexture(r,IconArt.Get(IconArt.Names[iconIndex],markColor));
-   markColor=EditorGUILayout.ColorField("Badge color",markColor);markFavorite=EditorGUILayout.Toggle("Favorite",markFavorite);
-   GUILayout.Label("Note",headline);markNote=EditorGUILayout.TextArea(markNote??"",GUILayout.MinHeight(55));
-   if(GUILayout.Button("Apply icon to selection",GUILayout.Height(30)))Store.SetMark(new Mark{id=key,icon=IconArt.Names[iconIndex],color=Theme.Hex(markColor),note=markNote,favorite=markFavorite});
-   if(GUILayout.Button("Remove mark")){prefs.marks.RemoveAll(m=>m.id==key);currentKey="";Store.Save();}
-   GUILayout.Space(15);GUILayout.Label("Saved marks: "+prefs.marks.Count,headline);foreach(var m in prefs.marks){if(m.favorite)GUILayout.Label("★ "+m.icon+" · "+m.note,muted);}
+  void Icons(){
+   GUILayout.Label("240 geometric designs (80 base symbols and 160 distinct two-symbol compositions), plus imported PNG/JPG designs.",muted);
+   iconSearch=EditorGUILayout.TextField("Search",iconSearch);favoritesOnly=EditorGUILayout.ToggleLeft("Favorites only",favoritesOnly);
+   if(GUILayout.Button("Import custom icon")){string file=EditorUtility.OpenFilePanel("Choose icon","","");if(!string.IsNullOrEmpty(file))Try(()=>{chosenIcon=MediaAssets.ImportIcon(file);Store.Save();});}
+   if(GUILayout.Button("Import icon pack folder")){string dir=EditorUtility.OpenFolderPanel("Choose PNG/JPG folder","","");if(!string.IsNullOrEmpty(dir))Try(()=>{foreach(var file in Directory.GetFiles(dir).Where(x=>new[]{".png",".jpg",".jpeg"}.Contains(Path.GetExtension(x).ToLowerInvariant())).Take(100))MediaAssets.ImportIcon(file);Store.Save();});}
+   var arr=MediaAssets.Names().Where(x=>(!favoritesOnly||Store.Data.favoriteIcons.Contains(x))&&(string.IsNullOrWhiteSpace(iconSearch)||x.IndexOf(iconSearch,StringComparison.OrdinalIgnoreCase)>=0)).ToArray();int columns=Mathf.Max(2,Mathf.FloorToInt((position.width-200)/93));int pageSize=columns*7;int maxPage=Mathf.Max(0,(arr.Length-1)/pageSize);iconPage=Mathf.Clamp(iconPage,0,maxPage);
+   GUILayout.BeginHorizontal();if(GUILayout.Button("Previous"))iconPage=Mathf.Max(0,iconPage-1);GUILayout.Label((iconPage+1)+"/"+(maxPage+1),muted);if(GUILayout.Button("Next"))iconPage=Mathf.Min(maxPage,iconPage+1);GUILayout.EndHorizontal();
+   int col=0;foreach(var icon in arr.Skip(iconPage*pageSize).Take(pageSize)){if(col==0)GUILayout.BeginHorizontal();GUILayout.BeginVertical(GUILayout.Width(85));var tex=IconArt.Get(icon,Theme.Read(Store.Data.globalStyle.icon,Color.white));if(GUILayout.Button(tex,GUILayout.Width(82),GUILayout.Height(43))){pendingIcon=icon;Go(7);}GUILayout.Label(icon.Replace("Custom:",""),muted,GUILayout.Height(29));bool isFav=Store.Data.favoriteIcons.Contains(icon);if(GUILayout.Button(isFav?"★":"☆")){if(isFav)Store.Data.favoriteIcons.Remove(icon);else Store.Data.favoriteIcons.Add(icon);Store.Save();}GUILayout.EndVertical();if(++col==columns){GUILayout.EndHorizontal();col=0;}}
+   if(col!=0)GUILayout.EndHorizontal();
   }
-  void Settings(){
-   var p=Store.Data;
-   EditorGUI.BeginChangeCheck();
-   p.enabled=EditorGUILayout.ToggleLeft("Enable Nevermore editor styling",p.enabled);
-   p.hierarchy=EditorGUILayout.ToggleLeft("Hierarchy icons and colors",p.hierarchy);
-   p.project=EditorGUILayout.ToggleLeft("Project browser asset icons",p.project);
-   p.missingScripts=EditorGUILayout.ToggleLeft("Missing-script badges",p.missingScripts);
-   p.lowMemory=EditorGUILayout.ToggleLeft("Low-memory mode (no wallpaper or missing-script scan)",p.lowMemory);
-   if(EditorGUI.EndChangeCheck())Store.Save();
-   GUILayout.Space(12);
-   EditorGUILayout.HelpBox("Experimental: recolors publicly accessible built-in IMGUI skin styles such as buttons and toolbar styles. Unity versions differ; some menus, docks, tabs and UI Toolkit surfaces cannot be modified by this feature. Defaults off.",MessageType.Warning);
-   bool requested=EditorGUILayout.ToggleLeft("Enable experimental native IMGUI styling",p.nativeSkin);
-   if(requested!=p.nativeSkin){
-    if(!requested||EditorUtility.DisplayDialog("Experimental skin","Apply reversible IMGUI color overrides? Use Tools > Nevermore > Emergency Disable Styling to recover.","Enable","Cancel")){p.nativeSkin=requested;Store.Save();}
-   }
-   GUILayout.Space(12);
-   EditorGUILayout.HelpBox("Experimental UI Toolkit: applies reversible inline colors to supported Unity editor window roots and toolbars (Inspector, Project, Hierarchy, Console, Scene, and selected animation windows). Native dropdown menus and some built-in elements may retain their default style.",MessageType.Warning);
-   bool uiRequested=EditorGUILayout.ToggleLeft("Enable experimental UI Toolkit panel styling",p.uiToolkitSkin);
-   if(uiRequested!=p.uiToolkitSkin){
-    if(!uiRequested||EditorUtility.DisplayDialog("Experimental UI Toolkit skin","Apply reversible editor window and toolbar colors? Use Emergency Disable Styling to recover.","Enable","Cancel")){p.uiToolkitSkin=uiRequested;Store.Save();}
-   }
-   GUILayout.Space(15);
-   if(GUILayout.Button("Emergency: restore Unity appearance")){p.enabled=false;p.nativeSkin=false;p.uiToolkitSkin=false;Store.Save();}
-   if(GUILayout.Button("Restore last preferences backup")&&EditorUtility.DisplayDialog("Restore backup?","Replace the current preferences with the prior saved copy?","Restore","Cancel")){if(!Store.Recover())EditorUtility.DisplayDialog("No backup","No readable backup was found.","OK");draft=Store.Data.theme.Clone();}
-   if(GUILayout.Button("Reset all Nevermore preferences")&&EditorUtility.DisplayDialog("Reset everything?","Remove theme and mark settings. This does not modify assets or scenes.","Reset","Cancel")){Store.Restore();draft=Store.Data.theme.Clone();}
+  void IconPicker(){
+   var all=MediaAssets.Names();iconSearch=EditorGUILayout.TextField("Filter icons",iconSearch);var names=all.Where(x=>string.IsNullOrWhiteSpace(iconSearch)||x.IndexOf(iconSearch,StringComparison.OrdinalIgnoreCase)>=0).ToList();if(!names.Contains(chosenIcon))names.Insert(0,chosenIcon);if(names.Count==0)names.Add("Skull");chosenIcon=names[EditorGUILayout.Popup("Choose icon",Mathf.Max(0,names.IndexOf(chosenIcon)),names.ToArray())];GUILayout.Label(IconArt.Get(chosenIcon,markColor),GUILayout.Width(48),GUILayout.Height(48));
   }
-  void About(){
-   GUILayout.Label("Nevermore",title);GUILayout.Label("By Ksyusha (Ксюша)",headline);
-   GUILayout.Label("An original editor-only customization toolkit. Designed for Unity 2022.3 and VRChat creator projects. No SDK patches, scene modifications, or runtime components.",muted);
-   if(GUILayout.Button("GitHub repository"))Application.OpenURL("https://github.com/y2kbeatzz-dot/Nevermore");
-   if(GUILayout.Button("Report an issue"))Application.OpenURL("https://github.com/y2kbeatzz-dot/Nevermore/issues");
-   GUILayout.Label("Beta: Unity Editor compilation and end-to-end ALCOM installation need testing on a real Unity installation.",muted);
+  void Assignments(){
+   var d=Store.Data;target=EditorGUILayout.ObjectField("Target",target??Selection.activeObject,typeof(UnityEngine.Object),true);
+   string key=Store.ObjectKey(target);
+   if(key!=targetKey){targetKey=key;var previous=Store.Find(key);if(previous!=null){chosenIcon=previous.icon;markColor=Theme.Read(previous.color,Color.white);note=previous.note;markFavorite=previous.favorite;markSize=Mathf.Clamp(previous.size,10,28);markOpacity=Mathf.Clamp01(previous.opacity);markGlow=previous.glow;}else{markColor=Theme.Read(d.globalStyle.icon,Color.white);note="";markFavorite=false;markGlow=false;markSize=16;markOpacity=1;}}
+   if(!string.IsNullOrEmpty(pendingIcon)){chosenIcon=pendingIcon;pendingIcon="";}IconPicker();GUILayout.Label("Individual assignment",heading);markColor=EditorGUILayout.ColorField("Color",markColor);markSize=EditorGUILayout.Slider("Badge size",markSize,10,28);markOpacity=EditorGUILayout.Slider("Opacity",markOpacity,0,1);markFavorite=EditorGUILayout.Toggle("Favorite object",markFavorite);markGlow=EditorGUILayout.Toggle("Glow",markGlow);note=EditorGUILayout.TextField("Note",note);
+   using(new EditorGUI.DisabledScope(string.IsNullOrEmpty(key))){if(GUILayout.Button("Apply icon to selected object")){Store.SetMark(new Mark{id=key,icon=chosenIcon,color="#"+ColorUtility.ToHtmlStringRGBA(markColor),note=note,favorite=markFavorite,size=markSize,opacity=markOpacity,glow=markGlow});}if(GUILayout.Button("Remove individual override")){d.marks.RemoveAll(x=>x.id==key);Store.Save();}}
+   GUILayout.Space(15);GUILayout.Label("Global asset and component rules",heading);categoryIndex=EditorGUILayout.Popup("Category",categoryIndex,Workspace.IconCategories);ruleColor=EditorGUILayout.ColorField("Rule color",ruleColor);ruleSize=EditorGUILayout.Slider("Rule size",ruleSize,10,28);ruleOpacity=EditorGUILayout.Slider("Rule opacity",ruleOpacity,0,1);ruleGlow=EditorGUILayout.Toggle("Rule glow",ruleGlow);
+   string category=Workspace.IconCategories[categoryIndex];
+   if(GUILayout.Button("Assign selected icon to every "+category)){d.iconRules.RemoveAll(x=>string.IsNullOrEmpty(x.folderGuid)&&x.category==category);d.iconRules.Add(NewRule(category,""));Remember();}
+   if(GUILayout.Button("Remove "+category+" rule")){d.iconRules.RemoveAll(x=>string.IsNullOrEmpty(x.folderGuid)&&x.category==category);Remember();}
+   string path=target?AssetDatabase.GetAssetPath(target):"";bool folder=AssetDatabase.IsValidFolder(path);
+   using(new EditorGUI.DisabledScope(!folder)){if(GUILayout.Button("Inherit this icon throughout selected folder")){string guid=AssetDatabase.AssetPathToGUID(path);d.iconRules.RemoveAll(x=>x.folderGuid==guid&&string.IsNullOrEmpty(x.category));d.iconRules.Add(NewRule("",guid));Remember();}if(GUILayout.Button("Remove folder inheritance")){string guid=AssetDatabase.AssetPathToGUID(path);d.iconRules.RemoveAll(x=>x.folderGuid==guid);Remember();}}
+   GUILayout.Label("Saved individual marks: "+d.marks.Count+" • rules: "+d.iconRules.Count,muted);
   }
+  IconRule NewRule(string category,string guid)=>new IconRule{category=category,folderGuid=guid,icon=chosenIcon,color="#"+ColorUtility.ToHtmlStringRGBA(ruleColor),size=ruleSize,opacity=ruleOpacity,glow=ruleGlow};
+  void Effects(){
+   var p=PickPanel();using(new EditorGUI.DisabledScope(p.inherit)){EditorGUI.BeginChangeCheck();p.effectsEnabled=EditorGUILayout.ToggleLeft("Enable effects in this panel",p.effectsEnabled);
+    p.effect=Workspace.Effects[EditorGUILayout.Popup("Effect",Mathf.Max(0,Array.IndexOf(Workspace.Effects,p.effect)),Workspace.Effects)];p.effectColor=ColorControl("Effect color",p.effectColor,false);p.effectSpeed=EditorGUILayout.Slider("Speed",p.effectSpeed,.1f,3);p.effectSize=EditorGUILayout.Slider("Size",p.effectSize,.4f,3);p.effectOpacity=EditorGUILayout.Slider("Opacity",p.effectOpacity,0,1);p.effectDirection=EditorGUILayout.Slider("Direction",p.effectDirection,-180,180);p.density=EditorGUILayout.IntSlider("Density",p.density,1,50);if(EditorGUI.EndChangeCheck())Remember();
+    GUILayout.Label("Effects pause with low-memory or reduced-motion mode; inactive editors can pause automatically. Drawing stays behind editor content where the adapter permits it.",muted);}
+  }
+  void Performance(){
+   var d=Store.Data;EditorGUI.BeginChangeCheck();d.lowMemory=EditorGUILayout.ToggleLeft("Low-memory mode",d.lowMemory);d.reducedMotion=EditorGUILayout.ToggleLeft("Reduced motion",d.reducedMotion);d.pauseInactive=EditorGUILayout.ToggleLeft("Pause inactive panel animation",d.pauseInactive);d.pausePlay=EditorGUILayout.ToggleLeft("Pause workspace styling during Play Mode",d.pausePlay);d.animationFPS=EditorGUILayout.IntSlider("Animation FPS",d.animationFPS,1,30);d.missingScripts=EditorGUILayout.ToggleLeft("Missing-script scans",d.missingScripts);if(EditorGUI.EndChangeCheck()){UiToolkitStyling.Restore();MediaAssets.Clear();Store.Save();}
+   if(GUILayout.Button("Clear generated texture caches")){UiToolkitStyling.Restore();IconArt.Clear();MediaAssets.Clear();Store.Save();}
+   GUILayout.Label("Unity allocated memory: "+(UnityEngine.Profiling.Profiler.GetTotalAllocatedMemoryLong()/1048576)+" MB (entire editor, not solely Nevermore)",muted);
+  }
+  void Compatibility(){
+   var d=Store.Data;EditorGUILayout.HelpBox("Native IMGUI scoping is restricted to Unity 2022.3.x and uses reversible private HostView style discovery when available. UI Toolkit styles public visual elements. OS menus, actual game/camera render pixels, and some opaque internal controls cannot be themed reliably.",MessageType.Warning);
+   GUILayout.Label("Unity "+Application.unityVersion+" • "+SystemInfo.operatingSystem,muted);
+   EditorGUI.BeginChangeCheck();d.workspaceStyling=EditorGUILayout.ToggleLeft("Real workspace styling",d.workspaceStyling);d.scopedIMGUI=EditorGUILayout.ToggleLeft("Experimental native IMGUI adapter",d.scopedIMGUI);d.hierarchy=EditorGUILayout.ToggleLeft("Hierarchy icon overlays",d.hierarchy);d.project=EditorGUILayout.ToggleLeft("Project icon overlays",d.project);if(EditorGUI.EndChangeCheck())Store.Save();
+   if(GUILayout.Button("Emergency disable"))Disable();if(GUILayout.Button(File.Exists(Store.SafeModePath)?"Remove safe-start marker":"Enable safe startup for next launch")){Try(()=>{if(File.Exists(Store.SafeModePath))File.Delete(Store.SafeModePath);else{Directory.CreateDirectory(Store.Root);File.WriteAllText(Store.SafeModePath,"Nevermore safe startup");Disable();}});}if(GUILayout.Button("Reset all preferences")&&EditorUtility.DisplayDialog("Reset Nevermore?","Remove local preferences? Assets and scenes will not change.","Reset","Cancel"))Store.Restore();
+   if(GUILayout.Button("Restore last preferences backup")){if(!Store.Recover())EditorUtility.DisplayDialog("No backup","No readable backup found.","OK");}
+  }
+  static void Disable(){Store.Data.enabled=false;Store.Data.workspaceStyling=false;Store.Data.nativeSkin=false;Store.Data.uiToolkitSkin=false;Store.Save();UiToolkitStyling.Restore();}
+  void Diagnostics(){GUILayout.Label(UiToolkitStyling.Details(),muted);GUILayout.Label("An attached layer is not proof that every native pixel is visible. Inspect Hierarchy, Inspector and Project directly. Report any surfaces hidden by opaque native rendering.",muted);if(GUILayout.Button("Copy diagnostics"))EditorGUIUtility.systemCopyBuffer="Nevermore 0.2.0-beta.1\nUnity "+Application.unityVersion+"\n"+SystemInfo.operatingSystem+"\n"+UiToolkitStyling.Details();}
+  void Updates(){GUILayout.Label("Installed build: 0.2.0-beta.1",heading);GUILayout.Label("Updates are delivered via the existing ALCOM repository. Keep Show Prerelease Packages enabled until a Unity-tested stable release is available.",muted);if(GUILayout.Button("Open releases"))Application.OpenURL("https://github.com/y2kbeatzz-dot/Nevermore/releases");if(GUILayout.Button("Copy VPM repository URL"))EditorGUIUtility.systemCopyBuffer="https://raw.githubusercontent.com/y2kbeatzz-dot/Nevermore/vpm/index.json";}
+  void About(){GUILayout.Label("Nevermore — Make Unity Yours.",heading);GUILayout.Label("Created by Ksyusha (Ксюша). Free, original editor-only customization. No subscriptions or runtime components.",muted);if(GUILayout.Button("GitHub"))Application.OpenURL("https://github.com/y2kbeatzz-dot/Nevermore");if(GUILayout.Button("Report an issue"))Application.OpenURL("https://github.com/y2kbeatzz-dot/Nevermore/issues");}
+  static void Try(Action action){try{action();}catch(Exception e){EditorUtility.DisplayDialog("Nevermore",e.Message,"OK");}}
  }
 }

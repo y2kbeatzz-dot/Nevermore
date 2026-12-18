@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" fill="none" stroke="#c7a0ec" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round">
+<title>Snowflake &amp; Star</title>
+<polyline points="12.2,2.4 12.2,22"/>
+<polyline points="3.8,7.3 20.6,17.1"/>
+<polyline points="3.8,17.1 20.6,7.3"/>
+<polyline points="9.4,3.8 12.2,6.6 15,3.8"/>
+<polyline points="9.4,20.6 12.2,17.8 15,20.6"/>
+<polyline points="3.8,10.8 8,10.1 6.6,5.9"/>
+<polyline points="17.8,18.5 16.4,14.3 20.6,13.6"/>
+<polyline points="3.8,13.6 8,14.3 6.6,18.5"/>
+<polyline points="17.8,5.9 16.4,10.1 20.6,10.8"/>
+<polyline points="24.54,19.08 26.1,22.98 30,22.98 26.88,25.71 28.05,29.61 24.54,27.27 21.03,29.61 22.2,25.71 19.08,22.98 22.98,22.98 24.54,19.08"/>
+<polyline points="19,29 29,29 29,19"/>
+</svg>

@@ -1,50 +1,42 @@
-# Nevermore — Gothic Editor
+# Nevermore — Make Unity Yours
 
-Original Unity Editor customization by **Ksyusha (Ксюша)**. Intended for Unity 2022.3 LTS VRChat projects on macOS Apple Silicon, Windows and Linux.
+Free, original Gothic / emo customization for actual Unity Editor workspaces. Created by **Ksyusha (Ксюша)**.
 
-> **0.1.0 beta 2:** initial implementation. It has not yet been compiled inside Unity or installed in ALCOM on a real device. Native IMGUI styling is optional and experimental.
+## 0.2.0 beta 1 — Workspace overhaul
 
-## Install through ALCOM
+This is an experimental beta for Unity 2022.3.x on macOS Apple Silicon and Windows. The package build verifies the VPM archive, metadata, original artwork geometry, and the editor-only assembly. It **does not compile Unity or verify visual behavior**.
 
-In ALCOM, open **Packages → Add Repository** and paste this URL (available after the first publish workflow succeeds):
+### Install or update in ALCOM
+
+Add this VPM listing once:
 
     https://raw.githubusercontent.com/y2kbeatzz-dot/Nevermore/vpm/index.json
 
-Alternatively, use the GitHub Pages site after enabling Pages from the `vpm` branch (root):
+In ALCOM: **Settings → Packages → Show Prerelease Packages**. Open Manage Project, refresh packages, and select Nevermore — Gothic Editor 0.2.0-beta.1. Enable the Nevermore repository in Package Filters if it is hidden. Open Unity and select **Tools → Nevermore → Theme Studio**.
 
-    https://y2kbeatzz-dot.github.io/Nevermore/
+### What changed
 
-In Manage Project, enable prerelease packages if needed and install **Nevermore — Gothic Editor**. Open Unity and use **Tools → Nevermore → Theme Studio**. New versions appear in the package manager after refreshing the repository; explicitly install the desired version.
+- Select an actual panel in Panel Customization or RGB Color Studio. Turn off Inherit Global Theme to give it independent colors; edits notify the editor immediately.
+- UI Toolkit adapter styles visible child controls and structural surfaces, attaches a non-picking background layer beneath real window content, and restores every changed inline style when disabled.
+- Unity 2022.3-scoped IMGUI adapter discovers supported native window handlers and known editor background GUIStyles, draws wallpaper before the original editor GUI, then restores the original GUIStyle states in a finally block. This replaces persistent global skin mutations.
+- 42 coordinated theme palettes, icon/accent combinations, optional original geometric backgrounds and effect presets.
+- 240 distinct SVG geometry files: 80 base drawings and 160 two-symbol compositions. Colors can be assigned independently; import original PNG/JPG icons and folders of icons.
+- Hierarchy and Project icon overlays, type rules, inherited folder rules, individual object/asset marks, inspector header badges and context-menu icon picker. Does not change actual scene object or asset icons.
+- Per-panel PNG/JPEG/GIF wallpaper and image-sequence selection. Opacity, zoom, positioning, rotation, tint, fit, contrast, saturation, brightness, limited blur, sequence/GIF speed, slideshow interval.
+- Per-panel particle/effect settings, optional motion reduction, adjustable FPS, inactive-window pause, play-mode/build pause and bounded texture caching.
+- Complete workspace preset capture, duplication, rename, deletion, undo/redo for palette changes, JSON settings exchange and portable ZIP themes with associated artwork.
+- Diagnostics report attached windows, structural surfaces, controls, native handler count and loaded background images.
 
-## Actual editor functionality
+### Quirks and unsupported features
 
-- 28 gothic, emo, grunge, winter and other color themes, plus custom JSON themes.
-- 45 original vector motifs (skulls, roses, coffin, bat, broken hearts, skeleton hand, and more) × 8 tones = 360 icon/color combinations. SVG source is in Artwork~.
-- Actual Unity hierarchy markings, custom icon and color for saved scene objects, favorites and notes, optional missing-script badges.
-- Actual Unity project browser overlays with automatic asset-type glyphs and custom asset marks.
-- Tools, Window, GameObject and Assets menus; quick theme selection and emergency disable.
-- Theme Studio with palette editor, HEX and color picker, preview, import/export, custom presets and user wallpaper preview.
-- Optional reversible built-in IMGUI skin styling for accessible buttons, toolbar styles, text, and fields. Disabled by default: original styles are restored when toggled off, on domain reload, and on editor quit.
-- Optional reversible UI Toolkit adapter for editor panel roots and toolbar controls in supported editor windows. Disabled by default.
-- Project-local preferences in Library/Nevermore, not scenes or game assets. No runtime code, SDK changes, or external services.
+Unity has mixed native/IMGUI and retained-mode surfaces. An attached layer or loaded image is **not proof** of visible recoloring or wallpaper. Test the actual Hierarchy, Inspector and Project window. Some native controls, drawn backgrounds, tab chrome, context menus, and editor-specific canvases may still ignore styles. The macOS menu bar, OS windows, actual Scene/Game camera pixels, and runtime game UI are outside scope. The Unity 2022.3 private HostView adapter is optional and may not attach on every patch version. Component badge availability depends on the inspector header callback. MP4 is not supported; GIF frames are capped (512×512, 24 frames) and sequences are bounded. SVG sources are included but custom bitmap imports require PNG/JPG. No separate filled/neon icon geometry modes or font override shipped yet. Themes include generated geometric artwork, not photo wallpapers.
 
-## Important limitations
+### Recovery
 
-Unity's public APIs do not provide reliable global customization of operating-system menus, native window chrome, all dock tabs, or all UI Toolkit and built-in editor panels. Nevermore uses supported overlay callbacks plus experimental IMGUI and UI Toolkit adapters. Native UI appearance differs by Unity version; not every menu, window, or tab will change. Wallpapers are currently limited to Nevermore previews. 45 distinct original motifs are included (360 colored variants, not 360 unique drawings). Custom icon file import, broad inspector styling, animation, more VRChat-specific diagnostics, and wider wallpaper placement are future work, not claimed as shipped.
+Close Unity before updating a package. Use **Tools → Nevermore → Emergency Disable Styling** to restore originals. If Unity cannot open normally, close Unity and create an empty file named **SAFE_MODE** inside your project’s Library/Nevermore/ folder; reopen and remove styling or uninstall Nevermore in ALCOM. The marker prevents automatic styling on startup. The Compatibility page can remove the marker. Preferences and imported artwork are local to Library/Nevermore, not scene assets. No changes are made to Unity installation files or the VRChat SDK.
 
-## Recovery
+### Release pipeline
 
-Use **Tools → Nevermore → Emergency Disable Styling** to restore the unmodified editor. If Unity is unstable, remove Nevermore through ALCOM, or close Unity, delete the local Library/Nevermore/preferences.json file and reopen. Marks are cosmetic metadata only. Removing the package removes its editor callbacks and no project scenes are altered.
+Bump SemVer in Packages/com.ksyusha.nevermore/package.json, then push main. The GitHub Actions workflow publishes an immutable release ZIP and rebuilds the same VPM listing, keeping earlier versions. The raw VPM listing works independently of GitHub Pages. A stable version is intentionally held until Unity and ALCOM smoke tests pass.
 
-## Release pipeline
-
-1. Edit Packages/com.ksyusha.nevermore/package.json and increment its SemVer version for new releases.
-2. Push to main or manually run **Build and publish VPM**.
-3. The workflow packages the editor-only Unity folder, publishes a versioned ZIP and manifest to GitHub Releases, and rebuilds the VPM listing on the vpm branch. Older releases are kept.
-4. Optionally enable GitHub Pages from Settings → Pages → Deploy from a branch → vpm / root (raw VPM URL works independently of Pages).
-
-## Development
-
-Run `python3 scripts/build.py` to validate the manifest, editor-only assembly and ZIP structure. For compilation and integration, import the package into a clean Unity 2022.3 project and follow TESTING.md.
-
-Licensing: original source and artwork; a formal redistribution license has not yet been selected by the owner.
+See TESTING.md. All source/art is original; no formal redistribution license has been selected by the owner.

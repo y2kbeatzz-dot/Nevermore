@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" fill="none" stroke="#c7a0ec" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round">
+<title>Snowflake</title>
+<polyline points="16,2 16,30"/>
+<polyline points="4,9 28,23"/>
+<polyline points="4,23 28,9"/>
+<polyline points="12,4 16,8 20,4"/>
+<polyline points="12,28 16,24 20,28"/>
+<polyline points="4,14 10,13 8,7"/>
+<polyline points="24,25 22,19 28,18"/>
+<polyline points="4,18 10,19 8,25"/>
+<polyline points="24,7 22,13 28,14"/>
+</svg>

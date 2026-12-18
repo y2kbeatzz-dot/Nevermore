@@ -1,11 +1,19 @@
-# Unity 2022.3 beta smoke test
+# Nevermore 0.2.0 beta — smoke test checklist
 
-1. Open an empty Unity 2022.3 project; install the VPM listing via ALCOM and allow prereleases.
-2. Verify the Console has no Nevermore compilation errors. Open Tools → Nevermore → Theme Studio.
-3. Apply Black Rose; verify project browser badges, then save a scene and apply Skull to a hierarchy object. Reopen Unity and check annotation persistence.
-4. Enable Experimental IMGUI styling, inspect editor buttons and toolbar, then disable and compare with the prior appearance. Repeat after domain reload.
-5. Import/export a theme JSON and a small PNG; verify preview positioning and low-memory toggle.
-6. Separately enable the experimental UI Toolkit adapter; inspect editor panel roots and supported toolbar controls, then disable and check restoration. Check emergency disable; remove package through ALCOM and confirm no scene or asset modifications.
-7. Test on Mac Apple Silicon first; then test Windows and Linux. Report version and errors via Issues.
+## Package validation (GitHub Actions)
 
-CI only verifies package structure, not Unity C# compilation or editor behavior.
+- Verify SemVer and editor-only assembly, all required source/meta pairs, 240 distinct vector geometries, 42+ themes and ZIP integrity.
+- Verify VPM listing includes the release URL and SHA256. This is **not Unity C# compilation**.
+
+## Unity 2022.3.x on Mac Apple Silicon / Windows (manual; not yet verified)
+
+1. Back up a disposable VRChat avatar/world project. Close Unity. In ALCOM Settings > Packages, enable Show Prerelease Packages, refresh Manage Project and upgrade to 0.2.0-beta.1.
+2. Open Unity, inspect Console compilation errors, then Tools > Nevermore > Theme Studio. Do not proceed if scripts fail to compile.
+3. Dashboard: enable workspace styling. Diagnostics: capture attached surfaces/IMGUI handlers. Apply Black Rose. Inspect actual Hierarchy, Inspector, and Project, not just the Studio.
+4. In RGB Color Studio choose Hierarchy, disable inheritance, set background to bright purple; Project to dark red; Inspector to blue. Screenshot visible workspace, adjust opacity and RGB sliders; verify no restart needed. Confirm meaningful text contrast. If a panel ignores color, copy diagnostics and record exact Unity patch.
+5. Assign a PNG/JPG to Project and a different image to Inspector. Verify real image visibility behind actual selectable controls. Try 256px GIF and PNG sequence; confirm frame playback, opacity and positioning. Ensure clicks, dragging, sorting, scrolling, and selection still work; no game/camera render pixels should change.
+6. Right-click saved scene object / project folder and select Nevermore > Change Icon. Test imported PNG, category rule and folder inheritance, individual override, color/size/opacity. Test component context menu and inspector header badge where supported. Confirm no scene asset changed solely because of cosmetic styling.
+7. Toggle effects, pause inactive windows, enable reduced motion and low-memory mode; watch Unity performance. Dock, undock, close, and reopen panels. Restart Unity and verify persistence; Play Mode and build should pause styling.
+8. Save, duplicate, rename and export a theme containing a wallpaper and custom icon. Import in another disposable project. Check loaded artwork, colors, original assets, and selection.
+9. Use Emergency Disable Styling, then uninstall through ALCOM; verify original styles and no scene/SDK source changes. Test SAFE_MODE marker recovery.
+10. Build/avatar SDK validation and package upgrade in actual VRChat creator projects. Record Unity patch and platform. Do not publish a stable release until these checks are verified.

@@ -4,35 +4,24 @@ using UnityEngine;
 using UnityEditor;
 namespace Nevermore {
  [InitializeOnLoad] internal static class EditorStyling {
-  sealed class Snapshot {
-   public GUIStyleState state;public Color text;public Texture2D background;
-   public Snapshot(GUIStyleState s){state=s;text=s.textColor;background=s.background;}
-   public void Restore(){state.textColor=text;state.background=background;}
-  }
-  static readonly List<Snapshot> Saved=new List<Snapshot>();
-  static readonly List<Texture2D> Textures=new List<Texture2D>();
-  static readonly HashSet<GUIStyleState> Seen=new HashSet<GUIStyleState>();
-  static readonly Dictionary<int,string> Objects=new Dictionary<int,string>();
-  static readonly Dictionary<string,string> AssetMotifs=new Dictionary<string,string>();
+  static readonly Dictionary<int,Mark> Objects=new Dictionary<int,Mark>();
+  static readonly Dictionary<int,string> SceneCategories=new Dictionary<int,string>();
+  static readonly Dictionary<string,string> AssetCategories=new Dictionary<string,string>();
+  static readonly Dictionary<string,IconRule> AssetRules=new Dictionary<string,IconRule>();
+  static readonly Dictionary<string,Mark> AssetMarks=new Dictionary<string,Mark>();
   static readonly HashSet<int> Missing=new HashSet<int>();
   static EditorStyling(){
    EditorApplication.hierarchyWindowItemOnGUI+=Hierarchy;
    EditorApplication.projectWindowItemOnGUI+=Project;
+   Editor.finishedDefaultHeaderGUI+=InspectorHeader;
    EditorApplication.hierarchyChanged+=Rebuild;
-   EditorApplication.projectChanged+=()=>AssetMotifs.Clear();
-   Store.Changed+=Refresh;
-   AssemblyReloadEvents.beforeAssemblyReload+=RestoreSkin;
-   EditorApplication.quitting+=RestoreSkin;
-   EditorApplication.delayCall+=Refresh;
+   EditorApplication.projectChanged+=Rebuild;
+   Store.Changed+=Refresh;EditorApplication.delayCall+=Refresh;
   }
   static void Rebuild(){
-   Objects.Clear(); Missing.Clear();
-   foreach(var mark in Store.Data.marks){
-    if(!mark.id.StartsWith("scene:"))continue;
-    if(GlobalObjectId.TryParse(mark.id.Substring(6),out var id)){
-     var obj=GlobalObjectId.GlobalObjectIdentifierToObjectSlow(id);
-     if(obj)Objects[obj.GetInstanceID()]=mark.id;
-    }
+   Objects.Clear();SceneCategories.Clear();AssetCategories.Clear();AssetRules.Clear();AssetMarks.Clear();Missing.Clear();
+   foreach(var mark in Store.Data.marks){if(mark==null||string.IsNullOrEmpty(mark.id))continue;if(mark.id.StartsWith("asset:")){AssetMarks[mark.id.Substring(6)]=mark;continue;}
+    if(mark.id.StartsWith("scene:")&&GlobalObjectId.TryParse(mark.id.Substring(6),out var id)){var obj=GlobalObjectId.GlobalObjectIdentifierToObjectSlow(id);if(obj)Objects[obj.GetInstanceID()]=mark;}
    }
    if(Store.Data.enabled&&Store.Data.missingScripts&&!Store.Data.lowMemory){
     foreach(var go in Resources.FindObjectsOfTypeAll<GameObject>()){
@@ -41,90 +30,85 @@ namespace Nevermore {
     }
    }
   }
-  static void Refresh(){
-   RestoreSkin();IconArt.Clear();Rebuild();
-   if(Store.Data.enabled&&Store.Data.nativeSkin) {
-    try{ApplySkin();}catch(Exception e){RestoreSkin();Debug.LogWarning("Nevermore experimental skin disabled: "+e.Message);}
-   }
-   UnityEditorInternal.InternalEditorUtility.RepaintAllViews();
+  static void Refresh(){IconArt.Clear();Rebuild();UnityEditorInternal.InternalEditorUtility.RepaintAllViews();}
+  internal static string TypeCategory(Type type){
+   if(type==null)return "Other";string n=type.Name.ToLowerInvariant();
+   if(n.Contains("avatar")||n.Contains("avtr"))return "Avatar";if(n.Contains("scene")||n.Contains("world"))return "World";
+   if(n.Contains("physbone"))return "PhysBone";if(n.Contains("contact"))return "Contact";if(n.Contains("constraint"))return "Constraint";if(n.Contains("udon"))return "Udon";
+   if(typeof(Camera).IsAssignableFrom(type))return "Camera";if(typeof(Light).IsAssignableFrom(type))return "Light";if(typeof(AudioSource).IsAssignableFrom(type)||typeof(AudioClip).IsAssignableFrom(type))return "Audio";if(typeof(ParticleSystem).IsAssignableFrom(type))return "Particle";
+   if(typeof(Animator).IsAssignableFrom(type)||typeof(Animation).IsAssignableFrom(type)||typeof(AnimationClip).IsAssignableFrom(type))return "Animation";
+   if(typeof(Shader).IsAssignableFrom(type))return "Shader";if(typeof(Material).IsAssignableFrom(type))return "Material";if(typeof(Texture).IsAssignableFrom(type))return "Texture";if(typeof(MonoScript).IsAssignableFrom(type))return "Script";if(typeof(GameObject).IsAssignableFrom(type))return "GameObject";if(typeof(Component).IsAssignableFrom(type))return "Component";return "Other";
   }
-  static Texture2D Solid(Color color){
-   var t=new Texture2D(1,1){hideFlags=HideFlags.HideAndDontSave};t.SetPixel(0,0,color);t.Apply();Textures.Add(t);return t;
+  static string SceneCategory(int id){
+   if(SceneCategories.TryGetValue(id,out var category))return category;var go=EditorUtility.InstanceIDToObject(id) as GameObject;category="GameObject";
+   if(go){foreach(var component in go.GetComponents<Component>()){if(!component)continue;var type=TypeCategory(component.GetType());if(type!="Component"&&type!="Other"){category=type;break;}}}
+   SceneCategories[id]=category;return category;
   }
-  static void ApplySkin(){
-   Theme theme=Store.Data.theme;
-   var panel=Solid(theme.Panel);var hover=Solid(Color.Lerp(theme.Panel,theme.Accent,.24f));var active=Solid(Color.Lerp(theme.Panel,theme.Accent,.43f));
-   foreach(var skinType in new[]{EditorSkin.Inspector,EditorSkin.Scene}){
-    GUISkin skin=EditorGUIUtility.GetBuiltinSkin(skinType);if(!skin)continue;
-    TintStyle(skin.label,theme,null,null,null);TintStyle(skin.button,theme,panel,hover,active);
-    TintStyle(skin.box,theme,null,null,null);TintStyle(skin.toggle,theme,null,null,null);
-    TintStyle(skin.textField,theme,panel,hover,active);
-    foreach(string name in new[]{"ToolbarButton","ToolbarDropDown","ToolbarPopup","miniButton","miniButtonLeft","miniButtonMid","miniButtonRight","Button","TE NodeBox","IN TitleText","BoldLabel","Label","Foldout","WhiteLabel","PR Label","PR DisabledLabel"}){
-     var s=skin.FindStyle(name);if(s==null)continue;
-     bool button=name.IndexOf("button",StringComparison.OrdinalIgnoreCase)>=0||name.StartsWith("Toolbar");
-     TintStyle(s,theme,button?panel:null,button?hover:null,button?active:null);
-    }
-   }
+  static string AssetCategory(string guid,string path){
+   if(AssetCategories.TryGetValue(guid,out var category))return category;
+   if(AssetDatabase.IsValidFolder(path))category="Folder";
+   else {switch(System.IO.Path.GetExtension(path).ToLowerInvariant()){case ".unity":category="Scene";break;case ".prefab":category="Prefab";break;case ".shader":case ".shadergraph":category="Shader";break;case ".cs":case ".asmdef":category="Script";break;case ".mat":category="Material";break;case ".anim":case ".controller":category="Animation";break;case ".wav":case ".mp3":case ".ogg":category="Audio";break;case ".png":case ".jpg":case ".jpeg":case ".tga":case ".exr":case ".psd":category="Texture";break;default:category=TypeCategory(AssetDatabase.GetMainAssetTypeAtPath(path));break;}}
+   AssetCategories[guid]=category;return category;
   }
-  static void TintStyle(GUIStyle style,Theme theme,Texture2D normal,Texture2D hover,Texture2D active){
-   if(style==null)return;
-   Set(style.normal,theme.Text,normal);Set(style.hover,theme.Text,hover);Set(style.active,theme.Text,active);Set(style.focused,theme.Text,active);
-   Set(style.onNormal,theme.Text,active);Set(style.onHover,theme.Text,hover);Set(style.onActive,theme.Text,active);Set(style.onFocused,theme.Text,active);
+  internal static IconRule CategoryRule(string category)=>Store.Data.iconRules.Find(x=>x!=null&&string.IsNullOrEmpty(x.folderGuid)&&x.category==category);
+  static IconRule InheritedRule(string guid,string path,string category){
+   if(AssetRules.TryGetValue(guid,out var cached))return cached;
+   var list=Store.Data.iconRules;string current=AssetDatabase.IsValidFolder(path)?path:System.IO.Path.GetDirectoryName(path);
+   IconRule rule=null;
+   while(!string.IsNullOrEmpty(current)){string folder=AssetDatabase.AssetPathToGUID(current.Replace("\\","/"));rule=list.Find(x=>x!=null&&!string.IsNullOrEmpty(x.folderGuid)&&x.folderGuid==folder&&(string.IsNullOrEmpty(x.category)||x.category==category));if(rule!=null)break;current=System.IO.Path.GetDirectoryName(current);}
+   rule=rule??CategoryRule(category);AssetRules[guid]=rule;return rule;
   }
-  static void Set(GUIStyleState state,Color text,Texture2D bg){
-   if(state==null||!Seen.Add(state))return;
-   Saved.Add(new Snapshot(state));state.textColor=text;if(bg)state.background=bg;
-  }
-  internal static void RestoreSkin(){
-   for(int i=Saved.Count-1;i>=0;i--)Saved[i].Restore();Saved.Clear();Seen.Clear();
-   foreach(var t in Textures)if(t)UnityEngine.Object.DestroyImmediate(t);Textures.Clear();
-  }
-  static void Hierarchy(int instanceId,Rect rect){
+  static string DefaultIcon(string category){switch(category){case "GameObject":return Workspace.For("Hierarchy").defaultIcon??"Skull";case "Other":return "Ornament";default:return category;}}
+  static void Hierarchy(int id,Rect rect){
    var prefs=Store.Data;if(!prefs.enabled||!prefs.hierarchy||Event.current.type!=EventType.Repaint)return;
-   Objects.TryGetValue(instanceId,out string id);var mark=Store.Find(id);
-   bool missing=Missing.Contains(instanceId);if(mark==null&&!missing)return;
-   var color=mark==null?new Color(1,.56f,.45f):Theme.Read(mark.color,prefs.theme.Accent);
-   EditorGUI.DrawRect(new Rect(rect.x,rect.y+2,2,Mathf.Max(0,rect.height-4)),color);
-   float right=rect.xMax-2;
-   if(missing){right-=17;DrawBadge(new Rect(right,rect.y,16,rect.height),"Warning",new Color(1,.55f,.38f),"Missing script");}
-   if(mark!=null){right-=17;DrawBadge(new Rect(right,rect.y,16,rect.height),mark.icon,color,mark.note);
-    if(mark.favorite){right-=17;DrawBadge(new Rect(right,rect.y,16,rect.height),"Star",new Color(1,.82f,.42f),mark.note);}
-   }
+   Objects.TryGetValue(id,out var mark);var profile=Workspace.For("Hierarchy");if(!profile.enabled)return;
+   var category=SceneCategory(id);var rule=CategoryRule(category);var color=Theme.Read(mark?.color??rule?.color,Theme.Read(profile.icon,prefs.theme.Accent));
+   float right=rect.xMax-3;bool missing=Missing.Contains(id);
+   if(missing){right-=17;DrawBadge(new Rect(right,rect.y,16,rect.height),"Warning",new Color(1,.55f,.38f),"Missing script",false);}
+   // A dedicated right-side slot instead of changing scene or asset icon data.
+   float size=Mathf.Clamp(mark?.size??rule?.size??16,10,Mathf.Min(24,rect.height));right-=size;
+   color.a*=Mathf.Clamp01(mark?.opacity??rule?.opacity??1);
+   DrawBadge(new Rect(right,rect.y+(rect.height-size)/2,size,size),mark?.icon??rule?.icon??DefaultIcon(category),color,mark?.note??category,mark?.glow??rule?.glow??false);
+   if(mark!=null){EditorGUI.DrawRect(new Rect(rect.x,rect.y+2,2,Mathf.Max(0,rect.height-4)),color);if(mark.favorite){right-=15;DrawBadge(new Rect(right,rect.y,14,rect.height),"Star",new Color(1,.82f,.42f),mark.note,false);}}
   }
   static void Project(string guid,Rect rect){
    var prefs=Store.Data;if(!prefs.enabled||!prefs.project||Event.current.type!=EventType.Repaint)return;
-   var mark=Store.Find("asset:"+guid);
-   if(!AssetMotifs.TryGetValue(guid,out string motif)){
-    string path=AssetDatabase.GUIDToAssetPath(guid); if(string.IsNullOrEmpty(path))return;
-    motif=AssetDatabase.IsValidFolder(path)?"Folder":Classify(System.IO.Path.GetExtension(path).ToLowerInvariant());AssetMotifs[guid]=motif;
-   }
-   if(mark!=null)motif=mark.icon;
-   float size=rect.height>22?18:Mathf.Min(16,rect.height);
-   var target=new Rect(rect.xMax-size-2,rect.height>22?rect.y+1:rect.y,size,size);
-   DrawBadge(target,motif,mark==null?prefs.theme.Accent:Theme.Read(mark.color,prefs.theme.Accent),mark?.note??motif);
+   var profile=Workspace.For("Project");if(!profile.enabled||string.IsNullOrEmpty(guid))return;
+   AssetMarks.TryGetValue(guid,out var mark);string path=AssetDatabase.GUIDToAssetPath(guid);if(string.IsNullOrEmpty(path))return;
+   var category=AssetCategory(guid,path);var rule=InheritedRule(guid,path,category);
+   float size=Mathf.Clamp(mark?.size??rule?.size??16,10,rect.height>24?Mathf.Min(28,rect.width/2):Mathf.Min(22,rect.height));
+   var tint=Theme.Read(mark?.color??rule?.color,Theme.Read(profile.icon,prefs.theme.Accent));tint.a*=Mathf.Clamp01(mark?.opacity??rule?.opacity??1);
+   DrawBadge(new Rect(rect.xMax-size-2,rect.height>24?rect.y+1:rect.y+(rect.height-size)/2,size,size),mark?.icon??rule?.icon??DefaultIcon(category),tint,mark?.note??category,mark?.glow??rule?.glow??false);
   }
-  static string Classify(string ext){
-   switch(ext){case ".cs":case ".asmdef":return "Script";case ".prefab":return "Prefab";case ".unity":return "Scene";case ".mat":case ".shader":case ".shadergraph":return "Material";case ".mp3":case ".wav":case ".ogg":return "Audio";case ".png":case ".jpg":case ".jpeg":case ".tga":case ".psd":case ".exr":return "Texture";case ".anim":case ".controller":return "Animation";case ".fbx":case ".obj":case ".blend":return "Prefab";default:return "Component";}
+  static void InspectorHeader(Editor editor){
+   if(!Store.Data.enabled||!editor||!editor.target)return;
+   var profile=Workspace.For("Inspector");if(!profile.enabled)return;
+   var target=editor.target;Mark mark=null;if(EditorUtility.IsPersistent(target)){string guid=AssetDatabase.AssetPathToGUID(AssetDatabase.GetAssetPath(target));AssetMarks.TryGetValue(guid,out mark);}else Objects.TryGetValue(target.GetInstanceID(),out mark);
+   string category=TypeCategory(target.GetType());var rule=CategoryRule(category);
+   GUILayout.BeginHorizontal();GUILayout.FlexibleSpace();
+   var texture=IconArt.Get(mark?.icon??rule?.icon??DefaultIcon(category),Theme.Read(mark?.color??rule?.color,Theme.Read(profile.icon,Color.white)));
+   if(GUILayout.Button(new GUIContent(texture,"Nevermore: change icon for this inspected object"),EditorStyles.miniButton,GUILayout.Width(25),GUILayout.Height(20)))Studio.OpenTarget(target);
+   GUILayout.EndHorizontal();
   }
-  static void DrawBadge(Rect rect,string motif,Color color,string tip){
-   if(rect.width<=0||rect.height<=0)return;
-   var bg=Store.Data.theme.Background;bg.a=.91f;EditorGUI.DrawRect(rect,bg);
-   GUI.DrawTexture(rect,IconArt.Get(motif,color),ScaleMode.ScaleToFit,true);
-   GUI.Label(rect,new GUIContent("",tip??""));
+  static void DrawBadge(Rect rect,string motif,Color color,string tip,bool glow){
+   if(rect.width<=0||rect.height<=0)return;var old=GUI.color;
+   try{if(glow){var c=color;c.a*=.18f;EditorGUI.DrawRect(new Rect(rect.x-1,rect.y-1,rect.width+2,rect.height+2),c);}
+    var tex=IconArt.Get(motif,Color.white);GUI.color=color;GUI.DrawTexture(rect,tex,ScaleMode.ScaleToFit,true);GUI.color=old;GUI.Label(rect,new GUIContent("",tip??""));
+   }finally{GUI.color=old;}
   }
  }
  internal static class Commands {
   [MenuItem("Tools/Nevermore/Theme Studio",false,0)] static void Open()=>Studio.Open();
-  [MenuItem("Tools/Nevermore/Quick Theme/Black Rose",false,20)] static void Rose()=>Choose(1);
-  [MenuItem("Tools/Nevermore/Quick Theme/Blood Moon",false,21)] static void Blood()=>Choose(2);
-  [MenuItem("Tools/Nevermore/Quick Theme/Emo Heartbreak",false,22)] static void Emo()=>Choose(3);
-  [MenuItem("Tools/Nevermore/Quick Theme/Pastel Goth",false,23)] static void Pastel()=>Choose(18);
-  [MenuItem("Tools/Nevermore/Quick Theme/Russian Winter",false,24)] static void Winter()=>Choose(5);
-  [MenuItem("Tools/Nevermore/Quick Theme/OLED Black",false,25)] static void Oled()=>Choose(26);
-  static void Choose(int index){Store.Data.theme=Themes.All[index].Clone();Store.Data.enabled=true;Store.Save();}
-  [MenuItem("Tools/Nevermore/Emergency Disable Styling",false,100)] static void Disable(){Store.Data.enabled=false;Store.Data.nativeSkin=false;Store.Data.uiToolkitSkin=false;Store.Save();EditorStyling.RestoreSkin();}
-  [MenuItem("Tools/Nevermore/Mark Selected Object",false,40)] static void Mark()=>Studio.OpenMarks();
-  [MenuItem("GameObject/Nevermore/Mark in Theme Studio",false,49)] static void MarkGameObject()=>Studio.OpenMarks();
-  [MenuItem("Assets/Nevermore/Mark in Theme Studio",false,49)] static void MarkAsset()=>Studio.OpenMarks();
+  [MenuItem("Tools/Nevermore/Quick Theme/Black Rose",false,20)] static void Rose()=>Workspace.ApplyTheme(Themes.All[1]);
+  [MenuItem("Tools/Nevermore/Quick Theme/Blood Moon",false,21)] static void Blood()=>Workspace.ApplyTheme(Themes.All[2]);
+  [MenuItem("Tools/Nevermore/Quick Theme/Emo Heartbreak",false,22)] static void Emo()=>Workspace.ApplyTheme(Themes.All[3]);
+  [MenuItem("Tools/Nevermore/Quick Theme/Pastel Goth",false,23)] static void Pastel()=>Workspace.ApplyTheme(Themes.All[18]);
+  [MenuItem("Tools/Nevermore/Quick Theme/Russian Winter",false,24)] static void Winter()=>Workspace.ApplyTheme(Themes.All[5]);
+  [MenuItem("Tools/Nevermore/Quick Theme/OLED Black",false,25)] static void Oled()=>Workspace.ApplyTheme(Themes.All[26]);
+  [MenuItem("Tools/Nevermore/Emergency Disable Styling",false,100)] static void Disable(){Store.Data.enabled=false;Store.Data.workspaceStyling=false;Store.Data.nativeSkin=false;Store.Data.uiToolkitSkin=false;Store.Save();UiToolkitStyling.Restore();}
+  [MenuItem("Tools/Nevermore/Change Selected Icon",false,40)] static void Mark()=>Studio.OpenTarget(Selection.activeObject);
+  [MenuItem("GameObject/Nevermore/Change Icon",false,49)] static void MarkGameObject(MenuCommand command)=>Studio.OpenTarget(command.context??Selection.activeObject);
+  [MenuItem("Assets/Nevermore/Change Icon",false,49)] static void MarkAsset()=>Studio.OpenTarget(Selection.activeObject);
+  [MenuItem("CONTEXT/Component/Nevermore/Change Icon")] static void MarkComponent(MenuCommand command)=>Studio.OpenTarget(command.context);
  }
 }

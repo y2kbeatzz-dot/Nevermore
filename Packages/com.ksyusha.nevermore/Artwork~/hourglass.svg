@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" fill="none" stroke="#c7a0ec" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round">
+<title>Hourglass</title>
+<polyline points="6,3 26,3"/>
+<polyline points="6,29 26,29"/>
+<polyline points="9,4 9,10 16,16 23,10 23,4"/>
+<polyline points="9,28 9,22 16,16 23,22 23,28"/>
+<polyline points="10,24 16,20 22,24"/>
+</svg>

@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" fill="none" stroke="#c7a0ec" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round">
+<title>Cathedral</title>
+<polyline points="3,29 3,13 7,9 11,13 11,29"/>
+<polyline points="11,29 11,9 16,2 21,9 21,29"/>
+<polyline points="21,29 21,13 25,9 29,13 29,29"/>
+<polyline points="1,29 31,29"/>
+<polyline points="13,29 13,23 16,19 19,23 19,29"/>
+<polyline points="16,6 16,13"/>
+<polyline points="13,10 19,10"/>
+<polyline points="7,16 7,23"/>
+<polyline points="25,16 25,23"/>
+</svg>
