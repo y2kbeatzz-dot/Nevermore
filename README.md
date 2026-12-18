@@ -2,7 +2,7 @@
 
 Free, original Gothic / emo customization for actual Unity Editor workspaces. Created by **Ksyusha (Ксюша)**.
 
-## 0.2.1 — Dedicated Nevermore menu
+## 0.2.2 — Particle compiler fix and dedicated Nevermore menu
 
 Editor styling remains experimental for Unity 2022.3.x on macOS Apple Silicon and Windows. The package build verifies the VPM archive, metadata, original artwork geometry, and the editor-only assembly. It **does not compile Unity or verify visual behavior**.
 
@@ -12,9 +12,9 @@ Add this VPM listing once:
 
     https://raw.githubusercontent.com/y2kbeatzz-dot/Nevermore/vpm/index.json
 
-Close Unity, open Manage Project in ALCOM, and install or update Nevermore — Gothic Editor to **0.2.1**. Show Prerelease Packages is not required. Enable the Nevermore repository in Package Filters if it is hidden. Reopen Unity and wait for script compilation. Select **Nevermore → Theme Studio** directly in the main Unity menu bar (not under Tools or Window). The same menu offers shortcuts to each customization page.
+Close Unity, open Manage Project in ALCOM, and install or update Nevermore — Gothic Editor to **0.2.2**. Show Prerelease Packages is not required. Enable the Nevermore repository in Package Filters if it is hidden. Reopen Unity and wait for script compilation. Select **Nevermore → Theme Studio** directly in the main Unity menu bar (not under Tools or Window). The same menu offers shortcuts to each customization page.
 
-If the menu is absent, confirm version 0.2.1 is installed in this exact project and check Unity's Console for red C# compiler errors. Unity cannot register new editor menus until the scripts compile and reload. Nevermore → Installation Status confirms the menu assembly is loaded.
+If the menu is absent, confirm version 0.2.2 is installed in this exact project and check Unity's Console for red C# compiler errors. Unity cannot register new editor menus until the scripts compile and reload. Nevermore → Installation Status confirms the menu assembly is loaded.
 
 ### What changed
 

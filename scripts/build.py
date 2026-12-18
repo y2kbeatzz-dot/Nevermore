@@ -39,6 +39,9 @@ with zipfile.ZipFile(archive) as z:
     for file in ("MenuCommands.cs", "Backdrop.cs", "WorkspaceSettings.cs", "ScopedIMGUI.cs", "UiToolkitStyling.cs", "MediaAssets.cs", "PanelEffects.cs", "ThemeBundle.cs", "EditorStyling.cs", "Studio.cs"):
         assert "Editor/" + file in z.namelist()
         assert "Editor/" + file + ".meta" in z.namelist()
+    backdrop = z.read("Editor/Backdrop.cs").decode()
+    assert not re.search(r'\bpart\.rect\s*=', backdrop), "CS1654 regression: cannot assign to a foreach particle struct"
+    assert "Paint(part,new Rect(" in backdrop, "Scaled particle bounds must be passed to the painter"
     menu = z.read("Editor/MenuCommands.cs").decode()
     studio = z.read("Editor/Studio.cs").decode()
     assert f'internal const string Version = "{version}";' in menu

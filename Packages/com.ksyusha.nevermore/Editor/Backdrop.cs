@@ -33,7 +33,8 @@ namespace Nevermore {
    Array.Copy(background,pixels,pixels.Length);
    if(particles)foreach(var part in PanelEffects.Particles(new Rect(0,0,Mathf.Max(1,window.position.width),Mathf.Max(1,window.position.height)),p,window,clock,true)){
     var r=part.rect;float sx=size/Mathf.Max(1,window.position.width),sy=size/Mathf.Max(1,window.position.height);
-    part.rect=new Rect(r.x*sx,r.y*sy,r.width*sx,r.height*sy);Paint(part);
+    // The foreach particle is a read-only value type; pass the scaled bounds separately.
+    Paint(part,new Rect(r.x*sx,r.y*sy,r.width*sx,r.height*sy));
    }
    Texture.SetPixels32(pixels);Texture.Apply(false,false);return true;
   }
@@ -65,8 +66,7 @@ namespace Nevermore {
     c.a=1;background[y*size+x]=c;
    }
   }
-  void Paint(PanelEffects.Particle part){
-   var r=part.rect;
+  void Paint(PanelEffects.Particle part,Rect r){
    int x0=Mathf.Max(0,Mathf.FloorToInt(r.xMin)),x1=Mathf.Min(size,Mathf.CeilToInt(r.xMax));
    int y0=Mathf.Max(0,Mathf.FloorToInt(r.yMin)),y1=Mathf.Min(size,Mathf.CeilToInt(r.yMax));
    Color32[] mask=null;int width=0;

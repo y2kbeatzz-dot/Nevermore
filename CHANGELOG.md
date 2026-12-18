@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.2.2 — Unity script compilation fix
+
+- Fix CS1654 in `Backdrop.cs`: pass scaled particle bounds to the compositor without modifying the read-only foreach struct variable.
+- Preserve aspect-correct particle rendering and the standalone Nevermore menu introduced in 0.2.1.
+- Update package and in-editor version; maintain stable VPM distribution. Unity smoke test still required.
+
 ## 0.2.1 — Dedicated Unity menu
 
 - Move Nevermore out of Tools and Window into its own top-level Unity menu, with direct customization shortcuts, quick themes, diagnostics, and emergency disable.
