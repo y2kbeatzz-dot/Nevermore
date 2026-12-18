@@ -2,7 +2,7 @@
 
 Free, original Gothic / emo customization for actual Unity Editor workspaces. Created by **Ksyusha (Ксюша)**.
 
-## 0.3.0 — Automatic wallpaper cutter, caption readability and native-slot icons
+## 0.3.1 — Decorated folders, automatic wallpaper cutter and native-slot icons
 
 Editor styling remains experimental for Unity 2022.3.x on macOS Apple Silicon and Windows. The package build verifies the VPM archive, metadata, original artwork geometry, editor-only assembly, and (when .NET SDK is present) C# syntax and the actual wallpaper coordinate math. It **does not compile against Unity assemblies or verify visual behavior**.
 
@@ -12,16 +12,16 @@ Add this VPM listing once:
 
     https://raw.githubusercontent.com/y2kbeatzz-dot/Nevermore/vpm/index.json
 
-Close Unity, open Manage Project in ALCOM, and install or update Nevermore — Gothic Editor to **0.3.0**. Show Prerelease Packages is not required. Enable the Nevermore repository in Package Filters if it is hidden. Reopen Unity and wait for script compilation. Select **Nevermore → Theme Studio** directly in the main Unity menu bar (not under Tools or Window). The same menu offers shortcuts to each customization page.
+Close Unity, open Manage Project in ALCOM, and install or update Nevermore — Gothic Editor to **0.3.1**. Show Prerelease Packages is not required. Enable the Nevermore repository in Package Filters if it is hidden. Reopen Unity and wait for script compilation. Select **Nevermore → Theme Studio** directly in the main Unity menu bar (not under Tools or Window). The same menu offers shortcuts to each customization page.
 
-If the menu is absent, confirm version 0.3.0 is installed in this exact project and check Unity's Console for red C# compiler errors. Unity cannot register new editor menus until the scripts compile and reload. Nevermore → Installation Status confirms the menu assembly is loaded.
+If the menu is absent, confirm version 0.3.1 is installed in this exact project and check Unity's Console for red C# compiler errors. Unity cannot register new editor menus until the scripts compile and reload. Nevermore → Installation Status confirms the menu assembly is loaded.
 
 ### Automatic wallpaper cutter and icon placement
 
 - Open **Nevermore → Wallpaper Library → Import wallpaper + auto-cut across panels**. One source image is cropped from the positions of visible docks in each Unity container, including separate Project folder and asset surfaces. A live docking map shows the layout. Changing the layout recalculates the samples. Use the independent arrangement to keep a different wallpaper in a panel.
 - Auto-cut panels share global image, fit, zoom, rotation, image processing and animation time, while retaining their own palette and opacity. Scene/Game camera imagery is intentionally left untouched. Some native controls still paint their own opaque backgrounds, and shared native styles may not support different textures in two simultaneously open Project browsers.
 - Project thumbnail and list captions use native label styles, with automatic contrast and an optional solid backing under grid captions. Choose Automatic, Theme Text, or Unity original in Panel Customization.
-- Default icon placement is the original icon slot: Hierarchy uses reversible in-memory tree item icons; Project uses local repaint-only coverage of the native icon rectangle, not asset icon metadata. Original photo and material thumbnails are kept unless overridden. Legacy side badges are optional.
+- Default icon placement is the original icon slot: Hierarchy uses reversible in-memory tree item icons; Project uses local repaint-only coverage of the native icon rectangle, not asset icon metadata. Folders keep their native folder shape (including open/empty state) with the chosen motif placed on the front. Adjust its size or turn decorations off in Panel Customization. Original photo and material thumbnails are kept unless overridden. Legacy side badges are optional.
 - For a docked tab, choose a motif in Icon Assignments and select **Use chosen icon for [panel] tab**. Hierarchy, Inspector, Project, Console, VRChat SDK, Scene, Game, Animator and Animation tabs can each have separate icons. Tabs use transient titleContent images; Unity may override or omit images for some custom tabs.
 - Emergency disable restores native item icons, title images and label styles without modifying scenes, imports, SDK files or Unity installation files.
 

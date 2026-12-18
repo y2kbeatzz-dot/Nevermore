@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.3.1 — Decorated folder icons
+
+- Keep native folder silhouettes and open/closed/empty states; place the selected motif on the front in both Project list/tree and grid instead of covering the entire folder.
+- Add adjustable folder emblem size and an original-folder-only setting. Preserve individual overrides, inheritance, category rules and custom images. Other item icon rendering remains unchanged.
+- Isolate Project icon callback errors to avoid breaking Unity's own GUI.
+
 ## 0.3.0 — Wallpaper Auto Cutter & original-slot icons
 
 - Crop a shared wallpaper to each real docked panel's coordinates, including the Project tree and asset grid; recompute as editor layouts change. Keep per-panel wallpaper mode and synchronized shared animation.

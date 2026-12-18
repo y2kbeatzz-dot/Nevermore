@@ -10,6 +10,8 @@ namespace Nevermore {
   public int density=18;
   public string wallpaper="",fit="Crop",wallTint="#FFFFFF",effect="None",effectColor="#AA91CE",defaultIcon="Black Rose";
   public bool wallRotate=false,tabIconOverride=false;
+  public float folderEmblemSize=.48f;
+  public string folderDecoration="Decorated";
   // Missing/empty values in older preferences retain safe defaults.
   public string wallLayout="Per Panel", iconPlacement="Replace", tabIcon="Default", projectLabelMode="Auto", assetThumbnailMode="Keep Previews";
   public Color ColorOf(string value,Color fallback)=>Theme.Read(value,fallback);

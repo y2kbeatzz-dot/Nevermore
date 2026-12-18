@@ -1,4 +1,4 @@
-# Nevermore 0.3.0 — smoke test checklist
+# Nevermore 0.3.1 — smoke test checklist
 
 ## Package validation (GitHub Actions)
 
@@ -9,8 +9,8 @@
 
 ## Unity 2022.3.x on Mac Apple Silicon / Windows (manual; not yet verified)
 
-1. Back up a disposable VRChat avatar/world project. Close Unity. In ALCOM Settings > Packages, leave prereleases disabled, refresh Manage Project and upgrade to 0.3.0.
-2. Open Unity, inspect Console compilation errors, then confirm a standalone Nevermore menu in Unity's main menu bar. Open Nevermore > Installation Status (version 0.3.0), Theme Studio, and each direct page shortcut. Confirm it is not nested under Tools or Window. Do not proceed if scripts fail to compile.
+1. Back up a disposable VRChat avatar/world project. Close Unity. In ALCOM Settings > Packages, leave prereleases disabled, refresh Manage Project and upgrade to 0.3.1.
+2. Open Unity, inspect Console compilation errors, then confirm a standalone Nevermore menu in Unity's main menu bar. Open Nevermore > Installation Status (version 0.3.1), Theme Studio, and each direct page shortcut. Confirm it is not nested under Tools or Window. Do not proceed if scripts fail to compile.
 3. Dashboard: enable workspace styling. Diagnostics: capture attached surfaces/IMGUI handlers. Apply Black Rose. Inspect actual Hierarchy, Inspector, and Project, not just the Studio.
 4. In RGB Color Studio choose Hierarchy, disable inheritance, set background to bright purple; Project to dark red; Inspector to blue. Screenshot visible workspace, adjust opacity and RGB sliders; verify no restart needed. Confirm meaningful text contrast. If a panel ignores color, copy diagnostics and record exact Unity patch.
 5. Assign a PNG/JPG to Project and a different image to Inspector. Verify real image visibility behind actual selectable controls. Try 256px GIF and PNG sequence; confirm frame playback, opacity and positioning. Ensure clicks, dragging, sorting, scrolling, and selection still work; no game/camera render pixels should change.
@@ -20,10 +20,15 @@
 9. Use Emergency Disable Styling, then uninstall through ALCOM; verify original styles and no scene/SDK source changes. Test SAFE_MODE marker recovery.
 10. Build/avatar SDK validation and package upgrade in actual VRChat creator projects. Record Unity patch and platform. Do not describe a stable-numbered release as Unity-verified until these checks have passed.
 
-## 0.3.0 manual regression checks
+## 0.3.1 manual regression checks
 
 - On the real Project window, inspect unselected/selected thumbnail captions against light and dark wallpaper regions and test list mode. Switch Project caption readability to Unity to confirm restoration.
 - Import a single asymmetric image using auto-cut. Verify the top/left/right/bottom dock fragments follow their screen positions rather than repeating the full image. Resize the Project divider, rearrange docks, undock and reopen a window, and verify each slice changes without covering controls. Scene/Game pixels must not change. Independent mode must keep per-panel wallpapers.
 - Verify Hierarchy native cube and scene icons replace their original slots (including selection) without modified scene data or gizmos. Check Project folder/list/grid icons in original slots; actual texture/material previews are preserved by default. Test icon rules and individual assignments, custom images, and optional side badges.
 - Set different tab icons for Inspector, VRChat SDK, Project, Console, Scene, Game, Hierarchy and Animation. Verify both inactive and selected tabs and switching between layouts. Check emergency disable, cache clearing and Unity restart restore original styles and icons.
 - Report unsupported surfaces, exact Unity patch, and Diagnostics attachment counts. Do not treat ZIP/syntax checks as graphical or full C# Unity compilation verification.
+
+## 0.3.1 folder decoration checks
+
+- Assign Coffin, Skull, Rose, and a custom PNG to different folders; verify each still has its native folder shell with a smaller symbol on its front, not a full replacement or a side badge.
+- Check folder grid, list and tree modes; expand and collapse a folder, select it, and verify its native visual states are retained. Adjust emblem size and switch Folder decoration to Original. Check emergency disable. Verify non-folder icons are unchanged.

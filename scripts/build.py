@@ -51,6 +51,7 @@ with zipfile.ZipFile(archive) as z:
     assert "resultsGridLabel" in z.read("Editor/ProjectLabels.cs").decode()
     icons = z.read("Editor/NativeIcons.cs").decode()
     assert "postAssetIconDrawCallback" in icons and "titleContent=new GUIContent" in icons
+    assert icons.index("if(folder){DrawFolderEmblem") < icons.index("EditorGUI.DrawRect(slot,fill)"), "Folder decorations must bypass the full-slot cover"
     menu = z.read("Editor/MenuCommands.cs").decode()
     studio = z.read("Editor/Studio.cs").decode()
     assert f'internal const string Version = "{version}";' in menu

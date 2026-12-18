@@ -16,7 +16,7 @@ namespace Nevermore {
   static readonly HashSet<EditorWindow> SeenTabs=new HashSet<EditorWindow>();
   static readonly HashSet<string> Selected=new HashSet<string>();
   static readonly List<KeyValuePair<EventInfo,Delegate>> Hooks=new List<KeyValuePair<EventInfo,Delegate>>();
-  static double next; static bool attempted;
+  static double next; static bool attempted,drawErrorReported;
   internal static string Details=>"Native hierarchy icons: "+Rows.Count+" • Tab icons: "+Tabs.Count+" • Project original-slot draw hooks: "+Hooks.Count+"/2";
   static NativeIcons(){
    EditorApplication.update+=Tick;
@@ -118,24 +118,43 @@ namespace Nevermore {
    }
    if(changed)w.Repaint();
   }
-  // These hooks run in Unity's original icon slot, after the native image is painted.
-  // Project has no supported per-asset presentation override; this is a local repaint-only cover.
+  // Project callbacks run AFTER Unity paints its native icon.
+  // Folders deliberately keep the native shell and its open/closed/empty state.
+  // Non-folder assets retain the existing optional original-slot replacement.
   static void ProjectTreeIcon(Rect rect,string guid){DrawProjectIcon(rect,guid,true,false);}
   static void ProjectGridIcon(Rect rect,string guid,bool listMode){DrawProjectIcon(rect,guid,listMode,!listMode);}
   static void DrawProjectIcon(Rect rect,string guid,bool small,bool grid){
    if(!Active||Event.current==null||Event.current.type!=EventType.Repaint||rect.width<2||rect.height<2)return;
-   var texture=EditorStyling.ProjectTexture(guid,grid);if(!texture)return;
-   var p=Workspace.For("Project");
-   float side=small?Mathf.Min(16,Mathf.Min(rect.width,rect.height)):Mathf.Min(rect.width,rect.height);
-   var slot=new Rect(rect.center.x-side/2,rect.center.y-side/2,side,side);
-   var fill=Theme.Read(Selected.Contains(guid)?p.selection:p.background,Color.black);fill.a=1;
    var old=GUI.color;
    try{
+    var texture=EditorStyling.ProjectTexture(guid,grid,out bool folder);if(!texture)return;
+    var p=Workspace.For("Project");
+    float side=small?Mathf.Min(16,Mathf.Min(rect.width,rect.height)):Mathf.Min(rect.width,rect.height);
+    var slot=new Rect(rect.center.x-side/2,rect.center.y-side/2,side,side);
+    // No full-slot background/cover for folders: the chosen symbol belongs on the front.
+    if(folder){DrawFolderEmblem(slot,texture,p);return;}
+    var fill=Theme.Read(Selected.Contains(guid)?p.selection:p.background,Color.black);fill.a=1;
     GUI.color=Color.white;
     EditorGUI.DrawRect(slot,fill);
     var icon=slot;if(!small){float inset=Mathf.Clamp(side*.07f,1,5);icon=new Rect(slot.x+inset,slot.y+inset,slot.width-inset*2,slot.height-inset*2);}
     GUI.DrawTexture(icon,texture,ScaleMode.ScaleToFit,true);
+   }catch(Exception ex){
+    if(ex.GetType().Name=="ExitGUIException")throw;
+    if(!drawErrorReported){drawErrorReported=true;Debug.LogWarning("Nevermore Project icon drawing skipped: "+ex.Message);}
    }finally{GUI.color=old;}
+  }
+  static void DrawFolderEmblem(Rect slot,Texture2D motif,PanelStyle p){
+   float fraction=Mathf.Clamp(p.folderEmblemSize>0?p.folderEmblemSize:.48f,.32f,.62f);
+   float size=slot.width*fraction;
+   // Centre on the folder's front, below the tab, in both grid and 16pt tree/list slots.
+   var emblem=new Rect(slot.center.x-size/2,slot.y+slot.height*.59f-size/2,size,size);
+   float outline=Mathf.Clamp(slot.width*.018f,.5f,1.8f);
+   var shadow=new Rect(emblem.x-outline,emblem.y-outline,emblem.width+outline*2,emblem.height+outline*2);
+   // A thin contrasting silhouette keeps pale accent motifs legible on a light Unity folder.
+   GUI.color=new Color(0,0,0,.85f);
+   GUI.DrawTexture(shadow,motif,ScaleMode.ScaleToFit,true);
+   GUI.color=Color.white;
+   GUI.DrawTexture(emblem,motif,ScaleMode.ScaleToFit,true);
   }
   internal static void Restore(){
    bool changed=Rows.Count+Tabs.Count>0;

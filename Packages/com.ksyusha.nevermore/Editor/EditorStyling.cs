@@ -67,17 +67,22 @@ namespace Nevermore {
    tint.a*=Mathf.Clamp01(mark?.opacity??rule?.opacity??1);
    return IconArt.Get(mark?.icon??rule?.icon??DefaultIcon(category),tint);
   }
-  internal static Texture2D ProjectTexture(string guid,bool grid){
+  internal static Texture2D ProjectTexture(string guid,bool grid,out bool folder){
+   folder=false;
    if(!Store.Data.enabled||!Store.Data.project||string.IsNullOrEmpty(guid))return null;
    var profile=Workspace.For("Project");if(!profile.enabled||profile.iconPlacement=="Badges"||profile.iconPlacement=="Off")return null;
    string path=AssetDatabase.GUIDToAssetPath(guid);if(string.IsNullOrEmpty(path))return null;
    AssetMarks.TryGetValue(guid,out var mark);var category=AssetCategory(guid,path);var rule=InheritedRule(guid,path,category);
+   folder=category=="Folder";
+   if(folder&&profile.folderDecoration=="Original")return null;
    // Preserve photo/material thumbnails unless the user opts into replacing previews or sets a rule.
    if(grid&&profile.assetThumbnailMode!="Replace Previews"&&mark==null&&rule==null&&(category=="Texture"||category=="Material"))return null;
    Color tint=Theme.Read(mark?.color??rule?.color,Theme.Read(profile.icon,Store.Data.theme.Accent));
    tint.a*=Mathf.Clamp01(mark?.opacity??rule?.opacity??1);
-   string fallback=category=="Folder"?(profile.defaultIcon??"Folder"):DefaultIcon(category);
-   return IconArt.Get(mark?.icon??rule?.icon??fallback,tint);
+   string fallback=folder?(profile.defaultIcon??"Folder"):DefaultIcon(category);
+   string motif=mark?.icon??rule?.icon??fallback;
+   if(folder&&motif=="Folder")return null; // An undecorated folder already has its native icon.
+   return IconArt.Get(motif,tint);
   }
   static void Hierarchy(int id,Rect rect){
    var prefs=Store.Data;if(!prefs.enabled||!prefs.hierarchy||Event.current.type!=EventType.Repaint)return;

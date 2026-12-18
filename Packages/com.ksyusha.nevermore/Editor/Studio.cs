@@ -114,6 +114,9 @@ namespace Nevermore {
    if(kind=="All Panels"||kind=="Project"){
     p.projectLabelMode=ChooseOption("Project caption readability",p.projectLabelMode,new[]{"Auto","Theme Text","Unity"},new[]{"Automatic contrast + backing","Use theme text only","Unity original"});
     p.assetThumbnailMode=ChooseOption("Photo/material thumbnails",p.assetThumbnailMode,new[]{"Keep Previews","Replace Previews"},new[]{"Keep photo previews","Replace with icons"});
+    p.folderDecoration=ChooseOption("Folder decoration",p.folderDecoration,new[]{"Decorated","Original"},new[]{"Folder with emblem","Original folder only"});
+    if(p.folderDecoration!="Original")p.folderEmblemSize=EditorGUILayout.Slider("Folder emblem size",p.folderEmblemSize>0?p.folderEmblemSize:.48f,.32f,.62f);
+    GUILayout.Label("Folders keep the Unity folder shape. Your chosen icon is drawn on the front.",muted);
    }
   }
   string ColorControl(string name,string raw,bool advanced){
