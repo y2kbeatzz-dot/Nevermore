@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.2.0-beta.4
+
+- Restore wallpaper and color through native UI Toolkit root background properties only; no overlays, child style mutation or IMGUI handler replacement.
+- GIF playback uses existing media cache. Opaque native child surfaces may still conceal wallpapers. Particles remain disabled. Unity testing pending.
+
+
 ## 0.2.0-beta.3 — native rendering recovery
 
 - Disable all native window style mutation and IMGUI callback replacement after reports of blank Hierarchy and Project windows.
