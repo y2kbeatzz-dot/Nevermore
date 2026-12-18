@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.2.0-beta.3 — native rendering recovery
+
+- Disable all native window style mutation and IMGUI callback replacement after reports of blank Hierarchy and Project windows.
+- Preserve settings and icon features. Native panel themes and wallpapers are unavailable in recovery mode.
+- Restart Unity after updating. Actual Unity rendering remains unverified.
+
+
 ## 0.2.0-beta.2 — safety fix
 
 - Removed absolute full-window wallpaper and particle overlays that could cover editor controls.
