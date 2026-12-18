@@ -31,13 +31,16 @@ namespace Nevermore {
    paintAt=now+1.0/Mathf.Clamp(Store.Data.animationFPS,1,15);
    if(changed){frame=current;BuildBase(p,window);initialized=true;}
    Array.Copy(background,pixels,pixels.Length);
-   if(particles)foreach(var part in PanelEffects.Particles(new Rect(0,0,size,size),p,window,clock,true))Paint(part);
+   if(particles)foreach(var part in PanelEffects.Particles(new Rect(0,0,Mathf.Max(1,window.position.width),Mathf.Max(1,window.position.height)),p,window,clock,true)){
+    var r=part.rect;float sx=size/Mathf.Max(1,window.position.width),sy=size/Mathf.Max(1,window.position.height);
+    part.rect=new Rect(r.x*sx,r.y*sy,r.width*sx,r.height*sy);Paint(part);
+   }
    Texture.SetPixels32(pixels);Texture.Apply(false,false);return true;
   }
   void BuildBase(PanelStyle p,EditorWindow window){
    Color bg=Theme.Read(p.background,Color.black),gradient=Theme.Read(p.gradient,bg);
    // A background color remains opaque so Unity's native gray cannot show through the texture.
-   bg=Color.Lerp(new Color(.20f,.20f,.20f,1),bg,Mathf.Clamp01(p.opacity));bg.a=1;gradient.a=1;
+   bg=Color.Lerp(Theme.Read(p.header,bg),bg,Mathf.Clamp01(p.opacity));bg.a=1;gradient.a=1;
    Color32[] source=frame?frame.GetPixels32():null;
    int sw=frame?frame.width:1,sh=frame?frame.height:1;
    float aspect=window?Mathf.Max(.1f,window.position.width/Mathf.Max(1,window.position.height)):1f;

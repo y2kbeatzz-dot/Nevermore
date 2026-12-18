@@ -100,7 +100,7 @@ namespace Nevermore {
      }
      // Inspector's actual scroll viewport and other real UI Toolkit content surfaces.
      // Do not insert VisualElements or walk into opaque IMGUI and replace its draw order.
-     if(kind=="Inspector"||kind=="Package Manager"||kind=="VRChat SDK"||kind=="Animator"||kind=="Animation")
+     if(kind=="Inspector"||kind=="Package Manager"||kind=="VRChat SDK"||kind=="Animator"||kind=="Animation"||kind=="Hierarchy"||kind=="Project"||kind=="Console")
       attached+=BindToolkit(w,kind,b,p);
      if(fresh&&attached>0)w.Repaint();
      Reports.Add(kind+": "+attached+" backdrop target(s)"+(attached==0?" — no compatible visible background surface found.":"; native visibility needs in-editor verification."));
@@ -163,7 +163,24 @@ namespace Nevermore {
    // This is a real root background (not a new layer), and can only be visible
    // in areas not occupied by opaque custom controls. Report separately.
    if(kind=="Inspector"||n>0||root.childCount>0)n+=BindElement(root,b,p,true);
+   n+=TintChrome(root,p);
    return n;
+  }
+  static int TintChrome(VisualElement root,PanelStyle p){
+   int count=0;
+   foreach(var e in root.Query<VisualElement>().ToList()){
+    if(e==root||SeenElements.Contains(e)||e is IMGUIContainer||e is Image)continue;
+    var color=e.resolvedStyle.backgroundColor;
+    if(!Elements.ContainsKey(e)&&(color.a<.85f||Mathf.Max(color.r,Mathf.Max(color.g,color.b))-Mathf.Min(color.r,Mathf.Min(color.g,color.b))>.035f))continue;
+    if(!Elements.ContainsKey(e)&&(color.r<.12f||color.r>.65f))continue;
+    if(e.resolvedStyle.backgroundImage.texture!=null||e.resolvedStyle.backgroundImage.vectorImage!=null)continue;
+    string name=(e.name??"")+" "+string.Join(" ",e.GetClasses());
+    name=name.ToLowerInvariant();
+    if(name.Contains("preview")||name.Contains("swatch")||name.Contains("color-field")||name.Contains("progress")||name.Contains("selection"))continue;
+    SeenElements.Add(e);if(!Elements.ContainsKey(e))Elements.Add(e,new ElementBinding(e));
+    string palette=e is Button?p.button:name.Contains("scrollbar")||name.Contains("scroller")?p.scrollbar:name.Contains("input")||name.Contains("search")?p.search:name.Contains("toolbar")||name.Contains("header")||name.Contains("tab")?p.header:p.background;
+    e.style.backgroundColor=Theme.Read(palette,Color.black);count++;
+   }return count;
   }
   static int BindElement(VisualElement element,Backdrop b,PanelStyle p,bool painted){
    if(element==null)return 0;SeenElements.Add(element);

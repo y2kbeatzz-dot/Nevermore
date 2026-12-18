@@ -1,3 +1,9 @@
+## 0.2.0-beta.7
+
+- Scale particles in editor points before compositing to reduce stretching.
+- Tint neutral UI Toolkit chrome without replacing controls or image assets.
+- Expand VRChat SDK window detection and remove gray opacity fallback.
+
 # Changelog
 
 ## 0.2.0-beta.6 — native backgrounds and particles
