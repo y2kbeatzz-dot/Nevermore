@@ -5,7 +5,7 @@ namespace Nevermore {
  // Unity discovers these static MenuItem declarations after a successful script reload.
  // Keep registration separate from styling initialization so disabled themes never hide the menu.
  public static class MenuCommands {
-  internal const string Version = "0.3.2";
+  internal const string Version = "0.3.3";
 
   [MenuItem("Nevermore/Theme Studio", false, 0)]
   public static void OpenStudio() => Studio.OpenPage("Dashboard");
@@ -14,6 +14,12 @@ namespace Nevermore {
   public static void OpenThemes() => Studio.OpenPage("Theme Library");
   [MenuItem("Nevermore/Make Your Own Theme", false, 11)]
   public static void OpenCreator() => Studio.OpenPage("Make Your Own Theme");
+  [MenuItem("Nevermore/Import .nevermore", false, 12)]
+  public static void ImportNevermore() => ThemeBundle.Choose();
+  [MenuItem("Nevermore/Import .nevermore Folder", false, 12)]
+  public static void ImportNevermoreFolder() => ThemeBundle.ChooseFolder();
+  [MenuItem("Nevermore/Export Saved Themes", false, 12)]
+  public static void ExportThemes() => ThemeBundle.ExportSavedFolder();
   [MenuItem("Nevermore/Import .cmtheme", false, 12)]
   public static void ImportCMTheme() => CmThemeImport.Choose();
   [MenuItem("Nevermore/Import .cmtheme Folder", false, 12)]

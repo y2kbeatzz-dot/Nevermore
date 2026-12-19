@@ -42,7 +42,7 @@ namespace Nevermore {
     var entry=zip.GetEntry(path);if(entry==null||entry.Length<8)return "";
     string dir=icon?MediaAssets.IconDir:MediaAssets.WallDir;
     Directory.CreateDirectory(dir);
-    string file="CM-"+Guid.NewGuid().ToString("N").Substring(0,10)+"-"+SafeName(Path.GetFileNameWithoutExtension(parts[1]))+ext;
+    string file="NM-"+Guid.NewGuid().ToString("N").Substring(0,10)+"-"+SafeName(Path.GetFileNameWithoutExtension(parts[1]))+ext;
     string destination=Path.Combine(dir,file);
     using(var input=entry.Open()){
      var bytes=new byte[(int)entry.Length];int offset=0,count;while(offset<bytes.Length&&(count=input.Read(bytes,offset,bytes.Length-offset))>0)offset+=count;
@@ -115,7 +115,7 @@ namespace Nevermore {
     Manifest cm;using(var input=new StreamReader(manifest.Open()))cm=JsonUtility.FromJson<Manifest>(input.ReadToEnd());
     if(cm==null||cm.version!=1||string.IsNullOrWhiteSpace(cm.name)||cm.colors==null||cm.colors.Length==0)throw new InvalidDataException("Unsupported CMTheme format (expected version 1).");
     var reader=new Reader(zip);try{
-     var t=new Theme{name=cm.name.Trim(),description=cm.description??"",creator=cm.author??"Unknown",icon="Folder",effect="None"};
+     var t=new Theme{name=cm.name.Trim(),description=cm.description??"",creator=cm.author??"Unknown",icon="Folder",effect="None",sourceFormat="CMTheme v1",sourceName=cm.name.Trim(),sourceCreator=cm.author??"Unknown"};
      t.background=Get(cm.colors,"bg",t.background);t.panel=Get(cm.colors,"panel",t.panel);t.text=Get(cm.colors,"text",t.text);t.accent=Get(cm.colors,"accent",t.accent);
      var g=PanelStyle.FromTheme(t);g.wallpaper="";g.wallpaperEnabled=false;g.effectsEnabled=false;g.effect="None";g.defaultIcon="Folder";g.tabIcon="Unity";g.onlyAssignedIcons=true;
      g.icon=cm.tintIcons?t.accent:"#FFFFFF";g.header=t.panel;g.button=Get(cm.colors,"panel-alt",g.button);g.search=g.button;g.inactiveTab=t.panel;
@@ -145,7 +145,7 @@ namespace Nevermore {
      }
      foreach(var entry in cm.icons??Array.Empty<Entry>()){
       if(entry==null||string.IsNullOrEmpty(entry.key))continue;string icon=reader.Image(entry.image,true);if(string.IsNullOrEmpty(icon))continue;
-      icons++;if(!cm.useIcons)continue;
+      icons++;if(!t.galleryIcons.Contains(icon))t.galleryIcons.Add(icon);if(!cm.useIcons)continue;
       var key=entry.key;string tab=null;
       if(key.StartsWith("tab:",StringComparison.Ordinal))tab=Panel(key.Substring(4));
       else if(key=="UnityEditor.AnimationWindow")tab="Animation";else if(key=="UnityEditor.ConsoleWindow")tab="Console";
@@ -158,7 +158,7 @@ namespace Nevermore {
       // Toolbar, console status, folder-state variants and other unsupported icons are still in the local icon library.
      }
      // Preserve remaining art for manual use, including unassigned particle images.
-     foreach(var entry in zip.Entries){if(entry.FullName.StartsWith("particles/",StringComparison.Ordinal))reader.Image(entry.FullName,true);}
+     foreach(var entry in zip.Entries){if(entry.FullName.StartsWith("particles/",StringComparison.Ordinal)){var art=reader.Image(entry.FullName,true);if(!string.IsNullOrEmpty(art)&&!t.galleryIcons.Contains(art))t.galleryIcons.Add(art);}}
      report=walls+" panel wallpapers • "+icons+" icon entries ("+assigned+" automatic assignments) • "+effects+" panel effects.\n\n"
       +"Original creator: "+preset.creator+". All artwork stays local. Folder artwork is placed on the native folder shell; unsupported controls and extra effect layers remain available only where supported."
       +(unmapped.Count>0?"\nUnmapped backgrounds: "+string.Join(", ",unmapped)+".":"");

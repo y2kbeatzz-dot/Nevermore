@@ -57,6 +57,9 @@ namespace Nevermore {
   }
   void ApplyTheme(Theme t){if(last!=null){undo.Add(last);if(undo.Count>25)undo.RemoveAt(0);}redo.Clear();Workspace.ApplyTheme(t);last=Workspace.Capture("Undo","","");}
   void ThemeLibrary(){
+   GUILayout.Label("Nevermore theme files",heading);
+   GUILayout.BeginHorizontal();if(GUILayout.Button("Import .nevermore")){ThemeBundle.Choose();last=Workspace.Capture("Undo","","");}if(GUILayout.Button("Import collection folder")){ThemeBundle.ChooseFolder();last=Workspace.Capture("Undo","","");}GUILayout.EndHorizontal();
+   if(Store.Data.presets.Count>0&&GUILayout.Button("Export saved themes as .nevermore"))ThemeBundle.ExportSavedFolder();
    if(GUILayout.Button("Import .cmtheme (ChickenMaaster themes)")){CmThemeImport.Choose();last=Workspace.Capture("Undo","","");}
    if(GUILayout.Button("Import entire .cmtheme folder")){CmThemeImport.ChooseFolder();last=Workspace.Capture("Undo","","");}
    search=EditorGUILayout.TextField("Search",search);
@@ -64,7 +67,7 @@ namespace Nevermore {
    GUILayout.Label(list.Length+" palettes matching your search",muted);int columns=Mathf.Max(1,Mathf.FloorToInt((position.width-205)/142));int col=0;
    foreach(var t in list){if(col==0)GUILayout.BeginHorizontal();GUILayout.BeginVertical(GUILayout.Width(132));Rect r=GUILayoutUtility.GetRect(126,66,GUILayout.Width(126));EditorGUI.DrawRect(r,t.Background);EditorGUI.DrawRect(new Rect(r.x+4,r.y+4,r.width-8,r.height-8),t.Panel);GUI.DrawTexture(new Rect(r.x+47,r.y+5,31,31),IconArt.Get(t.icon,t.Accent));EditorGUI.DrawRect(new Rect(r.x+10,r.y+48,31,9),t.Background);EditorGUI.DrawRect(new Rect(r.x+47,r.y+48,31,9),t.Accent);EditorGUI.DrawRect(new Rect(r.x+84,r.y+48,31,9),t.Text);GUILayout.Label(t.name,muted,GUILayout.Height(30));if(GUILayout.Button("Apply palette"))ApplyTheme(t);GUILayout.EndVertical();if(++col==columns){GUILayout.EndHorizontal();col=0;}}
    if(col!=0)GUILayout.EndHorizontal();
-   if(Store.Data.presets.Count>0){GUILayout.Space(12);GUILayout.Label("Saved workspace themes",heading);foreach(var preset in Store.Data.presets.ToArray()){if(preset==null)continue;GUILayout.BeginHorizontal();GUILayout.Label(preset.name,heading);if(GUILayout.Button("Apply",GUILayout.Width(55))){Workspace.Apply(preset);last=Workspace.Capture("Undo","","");}if(GUILayout.Button("Duplicate",GUILayout.Width(75))){var copy=JsonUtility.FromJson<WorkspacePreset>(JsonUtility.ToJson(preset));copy.name+=" copy";Store.Data.presets.Add(copy);Store.Save();}if(GUILayout.Button("Delete",GUILayout.Width(55))&&EditorUtility.DisplayDialog("Delete preset?",preset.name,"Delete","Cancel")){Store.Data.presets.Remove(preset);Store.Save();}GUILayout.EndHorizontal();}}
+   if(Store.Data.presets.Count>0){GUILayout.Space(12);GUILayout.Label("Saved workspace themes",heading);foreach(var preset in Store.Data.presets.ToArray()){if(preset==null)continue;GUILayout.BeginHorizontal();GUILayout.BeginVertical();GUILayout.Label(preset.name,heading);if(!string.IsNullOrEmpty(preset.theme?.sourceCreator))GUILayout.Label("Original creator: "+preset.theme.sourceCreator,muted);else if(!string.IsNullOrEmpty(preset.creator))GUILayout.Label("Creator: "+preset.creator,muted);GUILayout.EndVertical();if(GUILayout.Button("Export",GUILayout.Width(60)))ThemeBundle.ChooseExport(preset);if(GUILayout.Button("Apply",GUILayout.Width(55))){Workspace.Apply(preset);last=Workspace.Capture("Undo","","");}if(GUILayout.Button("Duplicate",GUILayout.Width(75))){var copy=JsonUtility.FromJson<WorkspacePreset>(JsonUtility.ToJson(preset));copy.name+=" copy";Store.Data.presets.Add(copy);Store.Save();}if(GUILayout.Button("Delete",GUILayout.Width(55))&&EditorUtility.DisplayDialog("Delete preset?",preset.name,"Delete","Cancel")){Store.Data.presets.Remove(preset);Store.Save();}GUILayout.EndHorizontal();}}
   }
   void Creator(){
    GUILayout.Label("Edit your current live workspace, then save it as a complete theme.",muted);History();
@@ -73,11 +76,11 @@ namespace Nevermore {
    renameTo=EditorGUILayout.TextField("Rename saved theme to",renameTo);if(GUILayout.Button("Rename saved theme")){var preset=Store.Data.presets.Find(x=>x!=null&&x.name==presetName);if(preset==null||string.IsNullOrWhiteSpace(renameTo)||Store.Data.presets.Any(x=>x!=null&&x.name==renameTo))EditorUtility.DisplayDialog("Rename","Enter an existing name above and a new unique name below.","OK");else{preset.name=renameTo.Trim();presetName=preset.name;renameTo="";Store.Save();}}
    if(GUILayout.Button("Edit individual panels"))Go(3);if(GUILayout.Button("Edit icon assignments"))Go(7);if(GUILayout.Button("Edit wallpapers"))Go(5);
    GUILayout.Space(8);
-   if(GUILayout.Button("Export portable .zip theme")){
-    string file=EditorUtility.SaveFilePanel("Export Nevermore theme","",presetName,"zip");if(!string.IsNullOrEmpty(file))Try(()=>ThemeBundle.Export(file,Workspace.Capture(presetName,description,creator)));
-   }
+   if(!string.IsNullOrEmpty(Store.Data.theme?.sourceCreator))GUILayout.Label("Original theme artist: "+Store.Data.theme.sourceCreator,muted);
+   if(GUILayout.Button("Export .nevermore theme"))ThemeBundle.ChooseExport(Workspace.Capture(presetName,description,creator));
+   if(GUILayout.Button("Import .nevermore")){ThemeBundle.Choose();last=Workspace.Capture("Undo","","");}
    if(GUILayout.Button("Import .cmtheme")){CmThemeImport.Choose();last=Workspace.Capture("Undo","","");}
-   if(GUILayout.Button("Import portable .zip theme")){string file=EditorUtility.OpenFilePanel("Import Nevermore theme","","zip");if(!string.IsNullOrEmpty(file))Try(()=>{var preset=ThemeBundle.Import(file);Store.Data.presets.Add(preset);Workspace.Apply(preset);last=Workspace.Capture("Undo","","");});}
+   if(GUILayout.Button("Import legacy Nevermore .zip")){string file=EditorUtility.OpenFilePanel("Import Nevermore theme","","zip");if(!string.IsNullOrEmpty(file))Try(()=>{var preset=ThemeBundle.Import(file);Store.Data.presets.Add(preset);Workspace.Apply(preset);last=Workspace.Capture("Undo","","");});}
    GUILayout.BeginHorizontal();if(GUILayout.Button("Export settings JSON")){string file=EditorUtility.SaveFilePanel("Export settings","",presetName,"json");if(!string.IsNullOrEmpty(file))Try(()=>File.WriteAllText(file,JsonUtility.ToJson(Workspace.Capture(presetName,description,creator),true)));}
    if(GUILayout.Button("Import settings JSON")){string file=EditorUtility.OpenFilePanel("Import settings","","json");if(!string.IsNullOrEmpty(file))Try(()=>{if(new FileInfo(file).Length>1024*1024)throw new Exception("Theme too large.");var pre=JsonUtility.FromJson<WorkspacePreset>(File.ReadAllText(file));if(pre==null||pre.global==null)throw new Exception("Invalid workspace theme.");Workspace.Apply(pre);last=Workspace.Capture("Undo","","");});}GUILayout.EndHorizontal();
   }

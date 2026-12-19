@@ -56,7 +56,7 @@ with zipfile.ZipFile(archive) as z:
     menu = z.read("Editor/MenuCommands.cs").decode()
     studio = z.read("Editor/Studio.cs").decode()
     assert f'internal const string Version = "{version}";' in menu
-    expected_menu_items = ("Theme Studio", "Theme Library", "Make Your Own Theme", "Import .cmtheme", "Panel Customization",
+    expected_menu_items = ("Theme Studio", "Theme Library", "Make Your Own Theme", "Import .cmtheme", "Import .nevermore", "Import .nevermore Folder", "Export Saved Themes", "Panel Customization",
                            "RGB Color Studio", "Wallpaper Library", "Icon Library", "Icon Assignments",
                            "Particles and Effects", "Performance", "Compatibility", "Diagnostics",
                            "Updates", "About", "Installation Status", "Emergency Disable Styling")

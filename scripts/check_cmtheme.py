@@ -32,11 +32,13 @@ namespace UnityEngine {
  public static class JsonUtility {
   static readonly JsonSerializerOptions options=new JsonSerializerOptions{IncludeFields=true,TypeInfoResolver=new DefaultJsonTypeInfoResolver{Modifiers={ info=>{if(info.Kind==JsonTypeInfoKind.Object)info.CreateObject=()=>Activator.CreateInstance(info.Type,true);}}}};
   public static T FromJson<T>(string json)=>JsonSerializer.Deserialize<T>(json,options);
+  public static string ToJson(object value,bool pretty=false)=>JsonSerializer.Serialize(value,value.GetType(),options);
  }
 }
 namespace UnityEditor {
  public static class EditorUtility {
   public static string OpenFilePanel(string a,string b,string c)=>"";
+  public static string SaveFilePanel(string a,string b,string c,string d)=>"";
   public static string OpenFolderPanel(string a,string b,string c)=>"";
   public static bool DisplayDialog(string a,string b,string c)=>true;
  }
@@ -44,6 +46,7 @@ namespace UnityEditor {
 namespace Nevermore {
  using UnityEngine;
  public class Theme {
+  public string sourceFormat,sourceName,sourceCreator;public List<string> galleryIcons=new List<string>();
   public string name,description,creator,icon,effect,background="#000000",panel="#111111",accent="#777777",text="#FFFFFF";
   public static string Hex(Color c)=>c.hex;
  }
@@ -91,7 +94,19 @@ public static class Program {
    Check(p.panels.Single(x=>x.panel=="VRChat SDK").tabIconOverride,"VRChat tab");
    Check(!p.panels.Any(x=>x.panel=="Scene"),"unsafe reference not imported");
    Check(Directory.GetFiles(MediaAssets.IconDir).Length==2,"deduplicated icon + particle");
-   Console.WriteLine("CMTheme synthetic archive import, palette, panel mappings, particle layers, icon rules and unsafe path checks passed (Unity API stand-ins).");
+   Check(p.theme.sourceCreator=="Original"&&p.theme.sourceFormat=="CMTheme v1","source credit");
+   string nativePath=Path.Combine(Root,"fixture.nevermore");
+   ThemeBundle.Export(nativePath,p);
+   using(var nativeZip=ZipFile.OpenRead(nativePath)){
+    Check(nativeZip.GetEntry("manifest.json")!=null&&nativeZip.GetEntry("workspace.json")!=null&&nativeZip.GetEntry("theme.json")==null,"native package has own schema");
+    using var read=new StreamReader(nativeZip.GetEntry("manifest.json").Open());using var head=JsonDocument.Parse(read.ReadToEnd());
+    Check(head.RootElement.GetProperty("format").GetString()=="nevermore.theme"&&head.RootElement.GetProperty("version").GetInt32()==1,"format identifier");
+   }
+   var copy=ThemeBundle.Import(nativePath);
+   Check(copy.theme.sourceCreator=="Original"&&copy.theme.galleryIcons.Count==2,"roundtrip provenance and artwork");
+   Check(File.Exists(copy.panels.Single(x=>x.panel=="Hierarchy").wallpaper),"roundtrip wallpaper");
+   Check(copy.rules.Any(x=>x.folderName=="materials"&&x.icon.StartsWith("Custom:")),"roundtrip folder rule");
+   Console.WriteLine("CMTheme import and native .nevermore round-trip, palette, panel mappings, particle layers, provenance, icon rules and unsafe path checks passed (Unity API stand-ins).");
   }finally{Directory.Delete(Root,true);}
  }
 }
@@ -102,5 +117,5 @@ with tempfile.TemporaryDirectory(prefix="nevermore-cm-") as tmp:
     (root/"Program.cs").write_text(program)
     (root/"Check.csproj").write_text(f'''<Project Sdk="Microsoft.NET.Sdk">
 <PropertyGroup><OutputType>Exe</OutputType><TargetFramework>net{major}.0</TargetFramework><LangVersion>9.0</LangVersion><ImplicitUsings>disable</ImplicitUsings><Nullable>disable</Nullable></PropertyGroup>
-<ItemGroup><Compile Include="{escape(str(editor / "CmThemeImport.cs"))}" Link="CmThemeImport.cs" /></ItemGroup></Project>''')
+<ItemGroup><Compile Include="{escape(str(editor / "CmThemeImport.cs"))}" Link="CmThemeImport.cs" /><Compile Include="{escape(str(editor / "ThemeBundle.cs"))}" Link="ThemeBundle.cs" /></ItemGroup></Project>''')
     subprocess.run(["dotnet","run","--project",str(root/"Check.csproj")],check=True,timeout=120,env=dict(os.environ,DOTNET_CLI_TELEMETRY_OPTOUT="1",DOTNET_NOLOGO="1"))

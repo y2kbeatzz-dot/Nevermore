@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using UnityEngine;
 namespace Nevermore {
  [Serializable] internal class Theme {
@@ -10,10 +11,16 @@ namespace Nevermore {
   public static Color Read(string value,Color fallback){ Color result; return !string.IsNullOrEmpty(value)&&ColorUtility.TryParseHtmlString(value,out result)?result:fallback; }
   public static string Hex(Color c)=>"#"+ColorUtility.ToHtmlStringRGB(c);
   public string icon="Black Rose", effect="None", description="", creator="Ksyusha (Ксюша)";
+  // Source credit is independent of the editable workspace name and creator.
+  public string sourceFormat="",sourceName="",sourceCreator="";
+  public List<string> galleryIcons=new List<string>();
   public Theme Clone()=>JsonUtility.FromJson<Theme>(JsonUtility.ToJson(this));
  }
  internal static class Themes {
   public static readonly Theme[] All={
+   new Theme {name="Nevermore — Nocturne", background="#0B0912",panel="#231630",accent="#CC91E6",text="#F5E7FF",icon="Raven",effect="Floating Feathers",description="Signature Nevermore palette: ink-black lilac, raven feathers and violet light."},
+   new Theme {name="Nevermore — Velvet Funeral", background="#140C13",panel="#321B29",accent="#E090A8",text="#FDEAF2",icon="Black Rose",effect="Rose Petals",description="Signature Nevermore palette: velvet rose and muted burgundy."},
+   new Theme {name="Nevermore — Winter Eclipse", background="#0C131B",panel="#1C2638",accent="#8BC8D8",text="#E4F8FF",icon="Crescent Moon",effect="Snow",description="Signature Nevermore palette: icy blue shadows and a quiet snowfall."},
    new Theme {name="Gothic Cathedral", background="#100D16",panel="#21172B",accent="#AA91CE",text="#EEDDF5",icon="Cathedral",effect="Purple Embers"},
    new Theme {name="Black Rose", background="#120D12",panel="#30151E",accent="#B74568",text="#FFE0EA",icon="Black Rose",effect="Rose Petals"},
    new Theme {name="Blood Moon", background="#130C0F",panel="#35131A",accent="#F35C64",text="#FFE8E8",icon="Blood Drop",effect="Purple Embers"},

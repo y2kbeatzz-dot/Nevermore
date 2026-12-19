@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.3.3 — Native Nevermore Theme format
+
+- Introduce .nevermore theme packages with a versioned native manifest, full workspace configuration and embedded assets.
+- Import native themes individually or in bulk, export the current workspace or any saved theme, and export a full collection.
+- Preserve source provenance and creator credits separately from editable theme names; retain unassigned imported icon artwork through portable exports.
+- Add three original signature palettes: Nocturne, Velvet Funeral and Winter Eclipse.
+- Keep CMTheme v1 and earlier Nevermore ZIP imports compatible.
+
 ## 0.3.2 — CMTheme compatibility
 
 - Import local CMTheme v1 archives through a dedicated menu or the Theme Library; retain creator and save each as a reusable workspace preset.
