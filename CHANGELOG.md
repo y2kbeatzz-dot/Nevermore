@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.3.2 — CMTheme compatibility
+
+- Import local CMTheme v1 archives through a dedicated menu or the Theme Library; retain creator and save each as a reusable workspace preset.
+- Translate palettes, per-panel backgrounds, GIFs, pattern tiling, image positions, flips, common effects, named folder icons, supported type rules and docked-tab images. Keep native folders and photo thumbnails.
+- Support larger animated GIF sources with bounded, downsampled frames. Preserve custom particle artwork and include assigned artwork in portable theme exports.
+- Validate archive entry counts, sizes, duplicate paths and image signatures; never run archived code or upload theme assets.
+
 ## 0.3.1 — Decorated folder icons
 
 - Keep native folder silhouettes and open/closed/empty states; place the selected motif on the front in both Project list/tree and grid instead of covering the entire folder.

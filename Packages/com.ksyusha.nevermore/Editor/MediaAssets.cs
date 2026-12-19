@@ -48,7 +48,7 @@ namespace Nevermore {
     if(Clips.Count>=16)ClearClips();
     try{clip=Load(style);Clips[key]=clip;}catch(Exception e){Debug.LogWarning("Nevermore wallpaper: "+e.Message);Clips[key]=new Clip();return null;}
    }
-   if(clip.Frames.Count==0)return null;if(!animate||clip.Frames.Count==1)return clip.Frames[0];
+   if(clip.Frames.Count==0)return null;if(!animate||style.wallFreeze||clip.Frames.Count==1)return clip.Frames[0];
    double period=clip.Duration;double position=(Math.Max(0,time)*Mathf.Max(.1f,style.wallSpeed))%Math.Max(.1,period);
    for(int i=0;i<clip.Frames.Count;i++){position-=clip.Delays[i];if(position<0)return clip.Frames[i];}return clip.Frames[0];
   }
@@ -64,7 +64,7 @@ namespace Nevermore {
      var tex=ReadImage(file,Store.Data.lowMemory?256:512);Process(tex,s);clip.Frames.Add(tex);clip.Delays.Add(s.wallRotate?Mathf.Max(1,s.wallInterval):.15f);
     }
    }else if(File.Exists(path)&&Path.GetExtension(path).Equals(".gif",StringComparison.OrdinalIgnoreCase)){
-    foreach(var frame in GifReader.Decode(File.ReadAllBytes(path),Store.Data.lowMemory?1:24)){Process(frame.texture,s);clip.Frames.Add(frame.texture);clip.Delays.Add(frame.delay);}
+    foreach(var frame in GifReader.Decode(File.ReadAllBytes(path),Store.Data.lowMemory?1:96,Store.Data.lowMemory?128:256)){Process(frame.texture,s);clip.Frames.Add(frame.texture);clip.Delays.Add(frame.delay);}
    }else if(File.Exists(path)&&Image(path)){
     var tex=ReadImage(path,1024);Process(tex,s);clip.Frames.Add(tex);clip.Delays.Add(1);
    }
@@ -110,14 +110,16 @@ namespace Nevermore {
  // Bounded GIF87a/GIF89a reader: palette tables, transparency, disposal, LZW and interlace.
  internal static class GifReader {
   internal struct Frame {internal Texture2D texture;internal float delay;}
-  internal static List<Frame> Decode(byte[] data,int frameLimit){
+  internal static List<Frame> Decode(byte[] data,int frameLimit,int maxTextureSize){
    if(data.Length>24*1024*1024)throw new Exception("GIF exceeds 24 MB.");
    var output=new List<Frame>();
    try{
     using(var r=new BinaryReader(new MemoryStream(data))){
      string signature=new string(r.ReadChars(6));if(signature!="GIF87a"&&signature!="GIF89a")throw new Exception("Invalid GIF.");
-     int w=r.ReadUInt16(),h=r.ReadUInt16();if(w<=0||h<=0||w>512||h>512)throw new Exception("Animated GIF dimensions must be 512×512 or smaller.");
+     int w=r.ReadUInt16(),h=r.ReadUInt16();if(w<=0||h<=0||w>2048||h>2048)throw new Exception("Animated GIF dimensions must be 2048×2048 or smaller.");
      int packed=r.ReadByte();r.ReadByte();r.ReadByte();var global=(packed&128)!=0?Palette(r,2<<(packed&7)):null;var canvas=new Color32[w*h];int delay=10,transparent=-1,disposal=0;
+     float scale=Mathf.Min(1f,(float)maxTextureSize/Mathf.Max(w,h));int tw=Mathf.Max(1,Mathf.RoundToInt(w*scale)),th=Mathf.Max(1,Mathf.RoundToInt(h*scale));
+     frameLimit=Math.Min(frameLimit,Math.Max(1,100000000/(w*h)));var resized=new Color32[tw*th];
      while(r.BaseStream.Position<r.BaseStream.Length&&output.Count<frameLimit){
       int marker=r.ReadByte();if(marker==0x3b)break;
       if(marker==0x21){int label=r.ReadByte();if(label==0xf9){int n=r.ReadByte();if(n!=4)throw new Exception("Invalid GIF control block.");int flags=r.ReadByte();disposal=(flags>>2)&7;delay=r.ReadUInt16();int tr=r.ReadByte();transparent=(flags&1)!=0?tr:-1;r.ReadByte();}else Blocks(r);continue;}
@@ -128,7 +130,8 @@ namespace Nevermore {
       var previous=disposal==3?(Color32[])canvas.Clone():null;var rows=new List<int>(fh);
       if((flagsImage&64)!=0){int[] starts={0,4,2,1},steps={8,8,4,2};for(int pass=0;pass<4;pass++)for(int y=starts[pass];y<fh;y+=steps[pass])rows.Add(y);}else for(int y=0;y<fh;y++)rows.Add(y);
       for(int y=0;y<fh;y++)for(int x=0;x<fw;x++){int ci=indices[y*fw+x];if(ci!=transparent&&ci<colors.Length)canvas[(h-1-(top+rows[y]))*w+left+x]=colors[ci];}
-      var tex=new Texture2D(w,h,TextureFormat.RGBA32,false){hideFlags=HideFlags.HideAndDontSave};tex.SetPixels32(canvas);tex.Apply();output.Add(new Frame{texture=tex,delay=Mathf.Max(.04f,delay/100f)});
+      for(int y=0;y<th;y++)for(int x=0;x<tw;x++)resized[y*tw+x]=canvas[(y*h/th)*w+x*w/tw];
+      var tex=new Texture2D(tw,th,TextureFormat.RGBA32,false){hideFlags=HideFlags.HideAndDontSave};tex.SetPixels32(resized);tex.Apply();output.Add(new Frame{texture=tex,delay=Mathf.Max(.04f,delay/100f)});
       if(disposal==2)for(int y=top;y<top+fh;y++)for(int x=left;x<left+fw;x++)canvas[(h-1-y)*w+x]=new Color32(0,0,0,0);else if(disposal==3&&previous!=null)canvas=previous;
       delay=10;transparent=-1;disposal=0;
      }

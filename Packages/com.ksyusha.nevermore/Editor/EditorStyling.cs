@@ -5,6 +5,7 @@ using UnityEditor;
 namespace Nevermore {
  [InitializeOnLoad] internal static class EditorStyling {
   static readonly Dictionary<int,Mark> Objects=new Dictionary<int,Mark>();
+  static readonly Dictionary<int,IconRule> SceneRules=new Dictionary<int,IconRule>();
   static readonly Dictionary<int,string> SceneCategories=new Dictionary<int,string>();
   static readonly Dictionary<string,string> AssetCategories=new Dictionary<string,string>();
   static readonly Dictionary<string,IconRule> AssetRules=new Dictionary<string,IconRule>();
@@ -19,7 +20,7 @@ namespace Nevermore {
    Store.Changed+=Refresh;EditorApplication.delayCall+=Refresh;
   }
   static void Rebuild(){
-   Objects.Clear();SceneCategories.Clear();AssetCategories.Clear();AssetRules.Clear();AssetMarks.Clear();Missing.Clear();
+   Objects.Clear();SceneRules.Clear();SceneCategories.Clear();AssetCategories.Clear();AssetRules.Clear();AssetMarks.Clear();Missing.Clear();
    foreach(var mark in Store.Data.marks){if(mark==null||string.IsNullOrEmpty(mark.id))continue;if(mark.id.StartsWith("asset:")){AssetMarks[mark.id.Substring(6)]=mark;continue;}
     if(mark.id.StartsWith("scene:")&&GlobalObjectId.TryParse(mark.id.Substring(6),out var id)){var obj=GlobalObjectId.GlobalObjectIdentifierToObjectSlow(id);if(obj)Objects[obj.GetInstanceID()]=mark;}
    }
@@ -50,19 +51,34 @@ namespace Nevermore {
    else {switch(System.IO.Path.GetExtension(path).ToLowerInvariant()){case ".unity":category="Scene";break;case ".prefab":category="Prefab";break;case ".shader":case ".shadergraph":category="Shader";break;case ".cs":case ".asmdef":category="Script";break;case ".mat":category="Material";break;case ".anim":case ".controller":category="Animation";break;case ".wav":case ".mp3":case ".ogg":category="Audio";break;case ".png":case ".jpg":case ".jpeg":case ".tga":case ".exr":case ".psd":category="Texture";break;default:category=TypeCategory(AssetDatabase.GetMainAssetTypeAtPath(path));break;}}
    AssetCategories[guid]=category;return category;
   }
-  internal static IconRule CategoryRule(string category)=>Store.Data.iconRules.Find(x=>x!=null&&string.IsNullOrEmpty(x.folderGuid)&&x.category==category);
+  internal static IconRule CategoryRule(string category)=>Store.Data.iconRules.Find(x=>x!=null&&string.IsNullOrEmpty(x.folderGuid)&&string.IsNullOrEmpty(x.folderName)&&string.IsNullOrEmpty(x.typeName)&&x.category==category);
+  static IconRule TypeRule(Type t){
+   for(;t!=null&&t!=typeof(UnityEngine.Object);t=t.BaseType){var rule=Store.Data.iconRules.Find(x=>x!=null&&!string.IsNullOrEmpty(x.typeName)&&x.typeName==t.Name);if(rule!=null)return rule;}return null;
+  }
+  static IconRule SceneRule(int id,string category){
+   if(SceneRules.TryGetValue(id,out var saved))return saved;
+   var go=EditorUtility.InstanceIDToObject(id) as GameObject;
+   if(go&&Store.Data.iconRules.Exists(x=>x!=null&&!string.IsNullOrEmpty(x.typeName))){foreach(var component in go.GetComponents<Component>()){if(!component||component is Transform)continue;var concrete=TypeRule(component.GetType());if(concrete!=null){SceneRules[id]=concrete;return concrete;}}}
+   var rule=CategoryRule(category);SceneRules[id]=rule;return rule;
+  }
   static IconRule InheritedRule(string guid,string path,string category){
    if(AssetRules.TryGetValue(guid,out var cached))return cached;
    var list=Store.Data.iconRules;string current=AssetDatabase.IsValidFolder(path)?path:System.IO.Path.GetDirectoryName(path);
    IconRule rule=null;
    while(!string.IsNullOrEmpty(current)){string folder=AssetDatabase.AssetPathToGUID(current.Replace("\\","/"));rule=list.Find(x=>x!=null&&!string.IsNullOrEmpty(x.folderGuid)&&x.folderGuid==folder&&(string.IsNullOrEmpty(x.category)||x.category==category));if(rule!=null)break;current=System.IO.Path.GetDirectoryName(current);}
+   if(rule==null&&category=="Folder"){
+    string name=System.IO.Path.GetFileName(path.TrimEnd('/'));
+    rule=list.Find(x=>x!=null&&!string.IsNullOrEmpty(x.folderName)&&string.Equals(x.folderName,name,StringComparison.OrdinalIgnoreCase));
+   }
+   if(rule==null&&category!="Folder")rule=TypeRule(AssetDatabase.GetMainAssetTypeAtPath(path));
    rule=rule??CategoryRule(category);AssetRules[guid]=rule;return rule;
   }
   static string DefaultIcon(string category){switch(category){case "GameObject":return Workspace.For("Hierarchy").defaultIcon??"Skull";case "Other":return "Ornament";default:return category;}}
   internal static Texture2D HierarchyTexture(int id,bool sceneHeader){
    if(!Store.Data.enabled||!Store.Data.hierarchy)return null;
    var profile=Workspace.For("Hierarchy");if(!profile.enabled||profile.iconPlacement=="Badges"||profile.iconPlacement=="Off")return null;
-   Objects.TryGetValue(id,out var mark);string category=sceneHeader?"Scene":SceneCategory(id);var rule=CategoryRule(category);
+   Objects.TryGetValue(id,out var mark);string category=sceneHeader?"Scene":SceneCategory(id);var rule=sceneHeader?CategoryRule(category):SceneRule(id,category);
+   if(profile.onlyAssignedIcons&&mark==null&&rule==null)return null;
    Color tint=Theme.Read(mark?.color??rule?.color,Theme.Read(profile.icon,Store.Data.theme.Accent));
    tint.a*=Mathf.Clamp01(mark?.opacity??rule?.opacity??1);
    return IconArt.Get(mark?.icon??rule?.icon??DefaultIcon(category),tint);
@@ -74,9 +90,10 @@ namespace Nevermore {
    string path=AssetDatabase.GUIDToAssetPath(guid);if(string.IsNullOrEmpty(path))return null;
    AssetMarks.TryGetValue(guid,out var mark);var category=AssetCategory(guid,path);var rule=InheritedRule(guid,path,category);
    folder=category=="Folder";
+   if(profile.onlyAssignedIcons&&mark==null&&rule==null)return null;
    if(folder&&profile.folderDecoration=="Original")return null;
    // Preserve photo/material thumbnails unless the user opts into replacing previews or sets a rule.
-   if(grid&&profile.assetThumbnailMode!="Replace Previews"&&mark==null&&rule==null&&(category=="Texture"||category=="Material"))return null;
+   if(grid&&profile.assetThumbnailMode!="Replace Previews"&&mark==null&&(rule==null||profile.onlyAssignedIcons)&&(category=="Texture"||category=="Material"))return null;
    Color tint=Theme.Read(mark?.color??rule?.color,Theme.Read(profile.icon,Store.Data.theme.Accent));
    tint.a*=Mathf.Clamp01(mark?.opacity??rule?.opacity??1);
    string fallback=folder?(profile.defaultIcon??"Folder"):DefaultIcon(category);
@@ -87,10 +104,10 @@ namespace Nevermore {
   static void Hierarchy(int id,Rect rect){
    var prefs=Store.Data;if(!prefs.enabled||!prefs.hierarchy||Event.current.type!=EventType.Repaint)return;
    Objects.TryGetValue(id,out var mark);var profile=Workspace.For("Hierarchy");if(!profile.enabled)return;
-   var category=SceneCategory(id);var rule=CategoryRule(category);var color=Theme.Read(mark?.color??rule?.color,Theme.Read(profile.icon,prefs.theme.Accent));
+   var category=SceneCategory(id);var rule=SceneRule(id,category);var color=Theme.Read(mark?.color??rule?.color,Theme.Read(profile.icon,prefs.theme.Accent));
    float right=rect.xMax-3;bool missing=Missing.Contains(id);
    if(missing){right-=17;DrawBadge(new Rect(right,rect.y,16,rect.height),"Warning",new Color(1,.55f,.38f),"Missing script",false);}
-   if(profile.iconPlacement!="Badges")return;
+   if(profile.iconPlacement!="Badges"||(profile.onlyAssignedIcons&&rule==null&&mark==null))return;
    // Optional legacy badge mode; the default uses the original icon position.
    float size=Mathf.Clamp(mark?.size??rule?.size??16,10,Mathf.Min(24,rect.height));right-=size;
    color.a*=Mathf.Clamp01(mark?.opacity??rule?.opacity??1);
@@ -102,6 +119,7 @@ namespace Nevermore {
    var profile=Workspace.For("Project");if(!profile.enabled||profile.iconPlacement!="Badges"||string.IsNullOrEmpty(guid))return;
    AssetMarks.TryGetValue(guid,out var mark);string path=AssetDatabase.GUIDToAssetPath(guid);if(string.IsNullOrEmpty(path))return;
    var category=AssetCategory(guid,path);var rule=InheritedRule(guid,path,category);
+   if(profile.onlyAssignedIcons&&mark==null&&rule==null)return;
    float size=Mathf.Clamp(mark?.size??rule?.size??16,10,rect.height>24?Mathf.Min(28,rect.width/2):Mathf.Min(22,rect.height));
    var tint=Theme.Read(mark?.color??rule?.color,Theme.Read(profile.icon,prefs.theme.Accent));tint.a*=Mathf.Clamp01(mark?.opacity??rule?.opacity??1);
    DrawBadge(new Rect(rect.xMax-size-2,rect.height>24?rect.y+1:rect.y+(rect.height-size)/2,size,size),mark?.icon??rule?.icon??DefaultIcon(category),tint,mark?.note??category,mark?.glow??rule?.glow??false);
@@ -110,7 +128,8 @@ namespace Nevermore {
    if(!Store.Data.enabled||!editor||!editor.target)return;
    var profile=Workspace.For("Inspector");if(!profile.enabled)return;
    var target=editor.target;Mark mark=null;if(EditorUtility.IsPersistent(target)){string guid=AssetDatabase.AssetPathToGUID(AssetDatabase.GetAssetPath(target));AssetMarks.TryGetValue(guid,out mark);}else Objects.TryGetValue(target.GetInstanceID(),out mark);
-   string category=TypeCategory(target.GetType());var rule=CategoryRule(category);
+   string category=TypeCategory(target.GetType());var rule=TypeRule(target.GetType())??CategoryRule(category);
+   if(profile.onlyAssignedIcons&&mark==null&&rule==null)return;
    GUILayout.BeginHorizontal();GUILayout.FlexibleSpace();
    var texture=IconArt.Get(mark?.icon??rule?.icon??DefaultIcon(category),Theme.Read(mark?.color??rule?.color,Theme.Read(profile.icon,Color.white)));
    if(GUILayout.Button(new GUIContent(texture,"Nevermore: change icon for this inspected object"),EditorStyles.miniButton,GUILayout.Width(25),GUILayout.Height(20)))Studio.OpenTarget(target);

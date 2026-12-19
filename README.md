@@ -2,7 +2,7 @@
 
 Free, original Gothic / emo customization for actual Unity Editor workspaces. Created by **Ksyusha (Ксюша)**.
 
-## 0.3.1 — Decorated folders, automatic wallpaper cutter and native-slot icons
+## 0.3.2 — Decorated folders, automatic wallpaper cutter and native-slot icons
 
 Editor styling remains experimental for Unity 2022.3.x on macOS Apple Silicon and Windows. The package build verifies the VPM archive, metadata, original artwork geometry, editor-only assembly, and (when .NET SDK is present) C# syntax and the actual wallpaper coordinate math. It **does not compile against Unity assemblies or verify visual behavior**.
 
@@ -12,9 +12,9 @@ Add this VPM listing once:
 
     https://raw.githubusercontent.com/y2kbeatzz-dot/Nevermore/vpm/index.json
 
-Close Unity, open Manage Project in ALCOM, and install or update Nevermore — Gothic Editor to **0.3.1**. Show Prerelease Packages is not required. Enable the Nevermore repository in Package Filters if it is hidden. Reopen Unity and wait for script compilation. Select **Nevermore → Theme Studio** directly in the main Unity menu bar (not under Tools or Window). The same menu offers shortcuts to each customization page.
+Close Unity, open Manage Project in ALCOM, and install or update Nevermore — Gothic Editor to **0.3.2**. Show Prerelease Packages is not required. Enable the Nevermore repository in Package Filters if it is hidden. Reopen Unity and wait for script compilation. Select **Nevermore → Theme Studio** directly in the main Unity menu bar (not under Tools or Window). The same menu offers shortcuts to each customization page.
 
-If the menu is absent, confirm version 0.3.1 is installed in this exact project and check Unity's Console for red C# compiler errors. Unity cannot register new editor menus until the scripts compile and reload. Nevermore → Installation Status confirms the menu assembly is loaded.
+If the menu is absent, confirm version 0.3.2 is installed in this exact project and check Unity's Console for red C# compiler errors. Unity cannot register new editor menus until the scripts compile and reload. Nevermore → Installation Status confirms the menu assembly is loaded.
 
 ### Automatic wallpaper cutter and icon placement
 
@@ -51,3 +51,9 @@ Close Unity before updating a package. Use **Nevermore → Emergency Disable Sty
 Bump SemVer in Packages/com.ksyusha.nevermore/package.json, then push main. The GitHub Actions workflow publishes an immutable release ZIP and rebuilds the same VPM listing, keeping earlier versions. The raw VPM listing works independently of GitHub Pages. Stable-numbered builds remain available without prerelease filtering; manual Unity/VRChat validation is still required.
 
 See TESTING.md. All source/art is original; no formal redistribution license has been selected by the owner.
+
+### Import a .cmtheme theme
+
+In Unity, choose **Nevermore → Import .cmtheme** (also available inside Theme Library and Make Your Own Theme). Pick a CMTheme v1 file, or use **Nevermore → Import .cmtheme Folder** to import up to 40 themes at once. Nevermore copies its embedded images, icons and compatible settings to the project's local `Library/Nevermore/Media` directory, saves it as a reusable workspace theme and applies it. Switch themes in **Theme Library → Saved workspace themes**. No companion package or drag-and-drop is required. Imported themes can be exported as portable Nevermore ZIPs; keep your original files as backups because Unity's Library can be cleared.
+
+Compatibility is best-effort: CMTheme color tokens, per-panel wallpapers, common fit/size/position/rotation/flip/tint controls, GIF playback, common per-panel particles (including one extra imported image layer), tab icons, supported asset/component icons and named folder rules are translated. Folder art is decorated onto the native shell; image thumbnails stay intact. Toolbar/status/log icon replacements, unrecognized windows, all additional effect layers, advanced CM-specific filters/insets and exact style parity are not promised. Original theme creators and local artwork are preserved; nothing is uploaded. GIFs are downsampled and bounded to 96 frames (or a still in low-memory mode).

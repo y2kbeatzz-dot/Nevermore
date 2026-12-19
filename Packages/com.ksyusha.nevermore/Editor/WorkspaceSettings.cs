@@ -9,7 +9,9 @@ namespace Nevermore {
   public float opacity=1,gradientOpacity=0,wallOpacity=.45f,wallZoom=1,wallX=.5f,wallY=.5f,rotation=0,brightness=1,contrast=1,saturation=1,blur=0,wallSpeed=1,wallInterval=20,effectSpeed=1,effectSize=1,effectOpacity=.65f,effectDirection=0;
   public int density=18;
   public string wallpaper="",fit="Crop",wallTint="#FFFFFF",effect="None",effectColor="#AA91CE",defaultIcon="Black Rose";
-  public bool wallRotate=false,tabIconOverride=false;
+  public bool wallRotate=false,tabIconOverride=false,wallFreeze=false,wallFlipX=false,wallFlipY=false,onlyAssignedIcons=false;
+  public string effectIcon="";public bool effectTintImage=false;
+  public ParticleLayer secondaryEffect;
   public float folderEmblemSize=.48f;
   public string folderDecoration="Decorated";
   // Missing/empty values in older preferences retain safe defaults.
@@ -21,8 +23,11 @@ namespace Nevermore {
   }
   public PanelStyle Clone()=>JsonUtility.FromJson<PanelStyle>(JsonUtility.ToJson(this));
  }
+ [Serializable] internal class ParticleLayer {
+  public string effect="None",icon="",color="#FFFFFF";public bool tintImage=false;public int density=1;public float speed=1,size=1,opacity=.6f,direction=0;
+ }
  [Serializable] internal class IconRule {
-  public string category="",icon="Skull",color="",folderGuid="";
+  public string category="",icon="Skull",color="",folderGuid="",folderName="",typeName="";
   public float size=16,opacity=1;public bool glow=false;
  }
  [Serializable] internal class WorkspacePreset {

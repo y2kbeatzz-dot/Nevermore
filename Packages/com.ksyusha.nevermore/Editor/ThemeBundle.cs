@@ -22,7 +22,7 @@ namespace Nevermore {
      panel.wallpaper="pack:"+target;
     }
     var icons=new HashSet<string>();foreach(var rule in preset.rules??new List<IconRule>())if(rule!=null&&rule.icon!=null&&rule.icon.StartsWith("Custom:"))icons.Add(rule.icon);
-    foreach(var panel in walls)if(panel!=null){if(panel.defaultIcon!=null&&panel.defaultIcon.StartsWith("Custom:"))icons.Add(panel.defaultIcon);if(panel.tabIcon!=null&&panel.tabIcon.StartsWith("Custom:"))icons.Add(panel.tabIcon);}
+    foreach(var panel in walls)if(panel!=null){if(panel.defaultIcon!=null&&panel.defaultIcon.StartsWith("Custom:"))icons.Add(panel.defaultIcon);if(panel.tabIcon!=null&&panel.tabIcon.StartsWith("Custom:"))icons.Add(panel.tabIcon);if(panel.effectIcon!=null&&panel.effectIcon.StartsWith("Custom:"))icons.Add(panel.effectIcon);if(panel.secondaryEffect?.icon!=null&&panel.secondaryEffect.icon.StartsWith("Custom:"))icons.Add(panel.secondaryEffect.icon);}
     foreach(var icon in icons){string fileName=Path.GetFileName(icon.Substring(7));string local=Path.Combine(MediaAssets.IconDir,fileName);if(File.Exists(local))Copy(zip,local,"icons/"+fileName);}
     using(var writer=new StreamWriter(zip.CreateEntry("theme.json").Open()))writer.Write(JsonUtility.ToJson(preset,true));
    }
@@ -51,6 +51,8 @@ namespace Nevermore {
      foreach(var panel in panels){if(panel==null)continue;if(panel.wallpaper!=null&&panel.wallpaper.StartsWith("pack:wall/")){var relative=panel.wallpaper.Substring(5);var full=Path.GetFullPath(Path.Combine(root,relative));panel.wallpaper=full.StartsWith(Path.GetFullPath(root)+Path.DirectorySeparatorChar,StringComparison.Ordinal)&& (File.Exists(full)||Directory.Exists(full))?full:"";}else if(string.IsNullOrEmpty(panel.wallpaper)||!panel.wallpaper.StartsWith("builtin:",StringComparison.Ordinal))panel.wallpaper="";
       if(panel.defaultIcon!=null&&icons.TryGetValue(panel.defaultIcon,out var newIcon))panel.defaultIcon=newIcon;
       if(panel.tabIcon!=null&&icons.TryGetValue(panel.tabIcon,out var newTabIcon))panel.tabIcon=newTabIcon;
+      if(panel.effectIcon!=null&&icons.TryGetValue(panel.effectIcon,out var newEffectIcon))panel.effectIcon=newEffectIcon;
+      if(panel.secondaryEffect?.icon!=null&&icons.TryGetValue(panel.secondaryEffect.icon,out var newSecondaryIcon))panel.secondaryEffect.icon=newSecondaryIcon;
      }
      foreach(var rule in preset.rules??new List<IconRule>()){if(rule!=null&&rule.icon!=null&&icons.TryGetValue(rule.icon,out var icon))rule.icon=icon;}
      return preset;

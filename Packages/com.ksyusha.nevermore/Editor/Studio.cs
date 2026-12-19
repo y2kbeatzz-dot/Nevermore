@@ -57,6 +57,8 @@ namespace Nevermore {
   }
   void ApplyTheme(Theme t){if(last!=null){undo.Add(last);if(undo.Count>25)undo.RemoveAt(0);}redo.Clear();Workspace.ApplyTheme(t);last=Workspace.Capture("Undo","","");}
   void ThemeLibrary(){
+   if(GUILayout.Button("Import .cmtheme (ChickenMaaster themes)")){CmThemeImport.Choose();last=Workspace.Capture("Undo","","");}
+   if(GUILayout.Button("Import entire .cmtheme folder")){CmThemeImport.ChooseFolder();last=Workspace.Capture("Undo","","");}
    search=EditorGUILayout.TextField("Search",search);
    var list=Themes.All.Concat(Store.Data.customs).Where(x=>x!=null&&(string.IsNullOrWhiteSpace(search)||x.name.IndexOf(search,StringComparison.OrdinalIgnoreCase)>=0)).ToArray();
    GUILayout.Label(list.Length+" palettes matching your search",muted);int columns=Mathf.Max(1,Mathf.FloorToInt((position.width-205)/142));int col=0;
@@ -74,6 +76,7 @@ namespace Nevermore {
    if(GUILayout.Button("Export portable .zip theme")){
     string file=EditorUtility.SaveFilePanel("Export Nevermore theme","",presetName,"zip");if(!string.IsNullOrEmpty(file))Try(()=>ThemeBundle.Export(file,Workspace.Capture(presetName,description,creator)));
    }
+   if(GUILayout.Button("Import .cmtheme")){CmThemeImport.Choose();last=Workspace.Capture("Undo","","");}
    if(GUILayout.Button("Import portable .zip theme")){string file=EditorUtility.OpenFilePanel("Import Nevermore theme","","zip");if(!string.IsNullOrEmpty(file))Try(()=>{var preset=ThemeBundle.Import(file);Store.Data.presets.Add(preset);Workspace.Apply(preset);last=Workspace.Capture("Undo","","");});}
    GUILayout.BeginHorizontal();if(GUILayout.Button("Export settings JSON")){string file=EditorUtility.SaveFilePanel("Export settings","",presetName,"json");if(!string.IsNullOrEmpty(file))Try(()=>File.WriteAllText(file,JsonUtility.ToJson(Workspace.Capture(presetName,description,creator),true)));}
    if(GUILayout.Button("Import settings JSON")){string file=EditorUtility.OpenFilePanel("Import settings","","json");if(!string.IsNullOrEmpty(file))Try(()=>{if(new FileInfo(file).Length>1024*1024)throw new Exception("Theme too large.");var pre=JsonUtility.FromJson<WorkspacePreset>(File.ReadAllText(file));if(pre==null||pre.global==null)throw new Exception("Invalid workspace theme.");Workspace.Apply(pre);last=Workspace.Capture("Undo","","");});}GUILayout.EndHorizontal();
@@ -187,8 +190,8 @@ namespace Nevermore {
     if(GUILayout.Button("Use built-in theme wallpaper")){p.wallpaper="builtin:"+Store.Data.theme.name;p.wallpaperEnabled=true;Remember();}
     if(Directory.Exists(MediaAssets.WallDir)){var files=Directory.GetFileSystemEntries(MediaAssets.WallDir).Take(80).ToArray();int index=Array.IndexOf(files,p.wallpaper);int choice=EditorGUILayout.Popup("Wallpaper library",Mathf.Max(0,index+1),new[]{"None"}.Concat(files.Select(Path.GetFileName)).ToArray());if(choice!=Mathf.Max(0,index+1)){p.wallpaper=choice==0?"":files[choice-1];Remember();}}
     EditorGUI.BeginChangeCheck();
-    p.wallZoom=EditorGUILayout.Slider("Zoom",p.wallZoom,1,3);p.wallX=EditorGUILayout.Slider("Horizontal position",p.wallX,0,1);p.wallY=EditorGUILayout.Slider("Vertical position",p.wallY,0,1);p.rotation=EditorGUILayout.Slider("Rotation",p.rotation,-180,180);
-    string[] fit={"Crop","Fit","Stretch"};p.fit=fit[EditorGUILayout.Popup("Fit",Mathf.Max(0,Array.IndexOf(fit,p.fit)),fit)];p.blur=EditorGUILayout.Slider("Blur",p.blur,0,4);p.brightness=EditorGUILayout.Slider("Brightness",p.brightness,0,2);p.contrast=EditorGUILayout.Slider("Contrast",p.contrast,0,2);p.saturation=EditorGUILayout.Slider("Saturation",p.saturation,0,2);p.wallTint=ColorControl("Tint",p.wallTint,false);p.wallSpeed=EditorGUILayout.Slider("Animation speed",p.wallSpeed,.1f,3);p.wallRotate=EditorGUILayout.Toggle("Slideshow rotation",p.wallRotate);if(p.wallRotate)p.wallInterval=EditorGUILayout.Slider("Seconds / picture",p.wallInterval,1,90);
+    p.wallZoom=EditorGUILayout.Slider("Zoom",p.wallZoom,.1f,3);p.wallX=EditorGUILayout.Slider("Horizontal position",p.wallX,0,1);p.wallY=EditorGUILayout.Slider("Vertical position",p.wallY,0,1);p.rotation=EditorGUILayout.Slider("Rotation",p.rotation,-180,180);
+    string[] fit={"Crop","Fit","Stretch","Tile"};p.fit=fit[EditorGUILayout.Popup("Fit",Mathf.Max(0,Array.IndexOf(fit,p.fit)),fit)];p.blur=EditorGUILayout.Slider("Blur",p.blur,0,4);p.brightness=EditorGUILayout.Slider("Brightness",p.brightness,0,2);p.contrast=EditorGUILayout.Slider("Contrast",p.contrast,0,2);p.saturation=EditorGUILayout.Slider("Saturation",p.saturation,0,2);p.wallTint=ColorControl("Tint",p.wallTint,false);p.wallSpeed=EditorGUILayout.Slider("Animation speed",p.wallSpeed,.1f,3);p.wallFreeze=!EditorGUILayout.Toggle("Animate wallpaper",!p.wallFreeze);p.wallFlipX=EditorGUILayout.Toggle("Flip horizontally",p.wallFlipX);p.wallFlipY=EditorGUILayout.Toggle("Flip vertically",p.wallFlipY);p.wallRotate=EditorGUILayout.Toggle("Slideshow rotation",p.wallRotate);if(p.wallRotate)p.wallInterval=EditorGUILayout.Slider("Seconds / picture",p.wallInterval,1,90);
     if(EditorGUI.EndChangeCheck())Remember();if(GUILayout.Button("Remove wallpaper from panel")){p.wallpaper="";Remember();}
     GUILayout.Label(string.IsNullOrEmpty(p.wallpaper)?"No wallpaper assigned":p.wallpaper.StartsWith("builtin:")?p.wallpaper.Substring(8):Path.GetFileName(p.wallpaper),muted);
    }
@@ -214,8 +217,8 @@ namespace Nevermore {
    using(new EditorGUI.DisabledScope(string.IsNullOrEmpty(key))){if(GUILayout.Button("Apply icon to selected object")){Store.SetMark(new Mark{id=key,icon=chosenIcon,color="#"+ColorUtility.ToHtmlStringRGBA(markColor),note=note,favorite=markFavorite,size=markSize,opacity=markOpacity,glow=markGlow});}if(GUILayout.Button("Remove individual override")){d.marks.RemoveAll(x=>x.id==key);Store.Save();}}
    GUILayout.Space(15);GUILayout.Label("Global asset and component rules",heading);categoryIndex=EditorGUILayout.Popup("Category",categoryIndex,Workspace.IconCategories);ruleColor=EditorGUILayout.ColorField("Rule color",ruleColor);ruleSize=EditorGUILayout.Slider("Rule size",ruleSize,10,28);ruleOpacity=EditorGUILayout.Slider("Rule opacity",ruleOpacity,0,1);ruleGlow=EditorGUILayout.Toggle("Rule glow",ruleGlow);
    string category=Workspace.IconCategories[categoryIndex];
-   if(GUILayout.Button("Assign selected icon to every "+category)){d.iconRules.RemoveAll(x=>string.IsNullOrEmpty(x.folderGuid)&&x.category==category);d.iconRules.Add(NewRule(category,""));Remember();}
-   if(GUILayout.Button("Remove "+category+" rule")){d.iconRules.RemoveAll(x=>string.IsNullOrEmpty(x.folderGuid)&&x.category==category);Remember();}
+   if(GUILayout.Button("Assign selected icon to every "+category)){d.iconRules.RemoveAll(x=>string.IsNullOrEmpty(x.folderGuid)&&string.IsNullOrEmpty(x.folderName)&&string.IsNullOrEmpty(x.typeName)&&x.category==category);d.iconRules.Add(NewRule(category,""));Remember();}
+   if(GUILayout.Button("Remove "+category+" rule")){d.iconRules.RemoveAll(x=>string.IsNullOrEmpty(x.folderGuid)&&string.IsNullOrEmpty(x.folderName)&&string.IsNullOrEmpty(x.typeName)&&x.category==category);Remember();}
    string path=target?AssetDatabase.GetAssetPath(target):"";bool folder=AssetDatabase.IsValidFolder(path);
    using(new EditorGUI.DisabledScope(!folder)){if(GUILayout.Button("Inherit this icon throughout selected folder")){string guid=AssetDatabase.AssetPathToGUID(path);d.iconRules.RemoveAll(x=>x.folderGuid==guid&&string.IsNullOrEmpty(x.category));d.iconRules.Add(NewRule("",guid));Remember();}if(GUILayout.Button("Remove folder inheritance")){string guid=AssetDatabase.AssetPathToGUID(path);d.iconRules.RemoveAll(x=>x.folderGuid==guid);Remember();}}
    GUILayout.Space(12);GUILayout.Label("Docked panel tab icon",heading);
@@ -230,6 +233,7 @@ namespace Nevermore {
   IconRule NewRule(string category,string guid)=>new IconRule{category=category,folderGuid=guid,icon=chosenIcon,color="#"+ColorUtility.ToHtmlStringRGBA(ruleColor),size=ruleSize,opacity=ruleOpacity,glow=ruleGlow};
   void Effects(){
    var p=PickPanel();using(new EditorGUI.DisabledScope(p.inherit)){EditorGUI.BeginChangeCheck();p.effectsEnabled=EditorGUILayout.ToggleLeft("Enable effects in this panel",p.effectsEnabled);
+    if(p.secondaryEffect!=null&&GUILayout.Button("Remove imported extra particle layer")){p.secondaryEffect=null;Remember();}
     p.effect=Workspace.Effects[EditorGUILayout.Popup("Effect",Mathf.Max(0,Array.IndexOf(Workspace.Effects,p.effect)),Workspace.Effects)];p.effectColor=ColorControl("Effect color",p.effectColor,false);p.effectSpeed=EditorGUILayout.Slider("Speed",p.effectSpeed,.1f,3);p.effectSize=EditorGUILayout.Slider("Size",p.effectSize,.4f,3);p.effectOpacity=EditorGUILayout.Slider("Opacity",p.effectOpacity,0,1);p.effectDirection=EditorGUILayout.Slider("Direction",p.effectDirection,-180,180);p.density=EditorGUILayout.IntSlider("Density",p.density,1,50);if(EditorGUI.EndChangeCheck())Remember();
     GUILayout.Label("Effects are baked into supported real background textures; low-memory/reduced-motion disable particles. Inactive panels freeze rather than disappear. Uncheck Pause inactive panel animation for continuous motion. Cursor trails are not supported by the native texture adapter.",muted);}
   }

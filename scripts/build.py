@@ -17,6 +17,7 @@ asm = json.loads((package / "Editor/Nevermore.Editor.asmdef").read_text())
 assert asm["includePlatforms"] == ["Editor"]
 if shutil.which("dotnet"):
     subprocess.run(["python3", "scripts/check_editor_source.py"], check=True)
+    subprocess.run(["python3", "scripts/check_cmtheme.py"], check=True)
 else:
     print("No .NET SDK: skipping C# syntax and wallpaper-coordinate tests")
 output = Path("dist")
@@ -41,7 +42,7 @@ with zipfile.ZipFile(archive) as z:
     assert len(geometry) >= 240, f"Only {len(geometry)} distinct vector geometries"
     source = z.read("Editor/Themes.cs").decode()
     assert len(re.findall(r'new Theme \{name=', source)) >= 42
-    for file in ("MenuCommands.cs", "NativeIcons.cs", "ProjectLabels.cs", "WallpaperSlice.cs", "Backdrop.cs", "WorkspaceSettings.cs", "ScopedIMGUI.cs", "UiToolkitStyling.cs", "MediaAssets.cs", "PanelEffects.cs", "ThemeBundle.cs", "EditorStyling.cs", "Studio.cs"):
+    for file in ("MenuCommands.cs", "NativeIcons.cs", "ProjectLabels.cs", "WallpaperSlice.cs", "Backdrop.cs", "WorkspaceSettings.cs", "ScopedIMGUI.cs", "UiToolkitStyling.cs", "MediaAssets.cs", "PanelEffects.cs", "ThemeBundle.cs", "CmThemeImport.cs", "EditorStyling.cs", "Studio.cs"):
         assert "Editor/" + file in z.namelist()
         assert "Editor/" + file + ".meta" in z.namelist()
     backdrop = z.read("Editor/Backdrop.cs").decode()
@@ -55,7 +56,7 @@ with zipfile.ZipFile(archive) as z:
     menu = z.read("Editor/MenuCommands.cs").decode()
     studio = z.read("Editor/Studio.cs").decode()
     assert f'internal const string Version = "{version}";' in menu
-    expected_menu_items = ("Theme Studio", "Theme Library", "Make Your Own Theme", "Panel Customization",
+    expected_menu_items = ("Theme Studio", "Theme Library", "Make Your Own Theme", "Import .cmtheme", "Panel Customization",
                            "RGB Color Studio", "Wallpaper Library", "Icon Library", "Icon Assignments",
                            "Particles and Effects", "Performance", "Compatibility", "Diagnostics",
                            "Updates", "About", "Installation Status", "Emergency Disable Styling")
