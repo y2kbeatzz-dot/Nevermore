@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.3.4 — Individual panel wallpapers
+
+- Assign an image directly to one of eight editor panels in Wallpaper Library, including VRChat SDK.
+- Preview source frames and check Global, Auto Cut, Independent or Hidden status.
+- Preserve other panels, explicit tab icons and existing custom colors. Undo and redo assignments in the same section.
+
 ## 0.3.3 — Native Nevermore Theme format
 
 - Introduce .nevermore theme packages with a versioned native manifest, full workspace configuration and embedded assets.

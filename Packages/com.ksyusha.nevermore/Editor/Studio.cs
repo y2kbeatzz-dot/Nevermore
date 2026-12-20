@@ -163,7 +163,76 @@ namespace Nevermore {
     GUI.Label(r,entry.Key,EditorStyles.miniLabel);
    }
   }
+  static readonly string[] WallpaperTargets={
+   "Hierarchy","Inspector","Project","Console","VRChat SDK","Package Manager","Animator","Animation"
+  };
+  bool showPanelImages=true;
+
+  void AssignPanelImage(string panel){
+   string file=EditorUtility.OpenFilePanel("Choose wallpaper for "+panel,"","");
+   if(string.IsNullOrEmpty(file))return;
+   Try(()=>{
+    // Finish import before changing any workspace settings.
+    string path=MediaAssets.ImportWallpaper(file);
+    var data=Store.Data;
+    var prior=data.panels.Find(x=>x!=null&&x.panel==panel);
+    var next=Workspace.For(panel).Clone();
+    if(prior!=null&&prior.tabIconOverride){
+     next.tabIconOverride=true;
+     next.tabIcon=prior.tabIcon;
+    }
+    next.panel=panel;
+    next.inherit=false;
+    next.enabled=true;
+    next.wallLayout="Per Panel";
+    next.wallpaperEnabled=true;
+    next.wallpaper=path;
+    if(next.wallOpacity<=0)next.wallOpacity=.45f;
+    data.panels.RemoveAll(x=>x!=null&&x.panel==panel);
+    data.panels.Add(next);
+    panelIndex=Array.IndexOf(Workspace.Panels,panel);
+    Remember();
+    Repaint();
+   });
+  }
+
+  void PanelImages(){
+   showPanelImages=EditorGUILayout.Foldout(showPanelImages,"Individual panel wallpapers",true);
+   if(!showPanelImages)return;
+   GUILayout.Label("Choose an image to give only that panel its own style. Edit opens its crop and opacity controls below.",muted);
+   History();
+   foreach(string panel in WallpaperTargets){
+    var style=Workspace.For(panel);
+    bool shared=style.wallLayout=="Auto Cut";
+    var source=shared?Store.Data.globalStyle:style;
+    bool visible=style.enabled&&style.wallpaperEnabled&&source.wallpaperEnabled;
+    string status=!visible?"Hidden":shared?"Auto Cut":ReferenceEquals(style,Store.Data.globalStyle)?"Global":"Independent";
+    using(new EditorGUILayout.HorizontalScope(EditorStyles.helpBox)){
+     Rect rect=GUILayoutUtility.GetRect(60,36,GUILayout.Width(60),GUILayout.Height(36));
+     if(Event.current.type==EventType.Repaint){
+      EditorGUI.DrawRect(rect,Theme.Read(style.background,Color.black));
+      if(visible){
+       var frame=MediaAssets.Frame(source,0,false);
+       if(frame)GUI.DrawTexture(rect,frame,ScaleMode.ScaleToFit);
+      }
+     }
+     using(new EditorGUILayout.VerticalScope()){
+      GUILayout.Label(panel,EditorStyles.boldLabel);
+      GUILayout.Label(status,EditorStyles.miniLabel);
+     }
+     if(GUILayout.Button("Choose image",GUILayout.Width(104),GUILayout.Height(30)))AssignPanelImage(panel);
+     if(GUILayout.Button("Edit",GUILayout.Width(44),GUILayout.Height(30))){
+      panelIndex=Array.IndexOf(Workspace.Panels,panel);
+      GUI.FocusControl(null);
+      Repaint();
+     }
+    }
+   }
+   GUILayout.Label("Project covers folders and assets. SDK controls may hide parts of the background. Thumbnails show the source image before cropping.",muted);
+   GUILayout.Space(10);
+  }
   void Wallpapers(){
+   PanelImages();
    GUILayout.Label("Automatic wallpaper cutter",heading);
    GUILayout.Label("A shared wallpaper is cropped to the actual positions of supported docked panels. Moving or resizing docks recalculates the slices; Scene/Game camera content is unchanged.",muted);
    if(GUILayout.Button("Import wallpaper + auto-cut across panels",GUILayout.Height(30))){

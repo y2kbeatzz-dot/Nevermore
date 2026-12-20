@@ -6,6 +6,12 @@ Free, original Gothic / emo customization for actual Unity Editor workspaces. Cr
 
 ## Different wallpapers in each panel
 
+Open **Nevermore → Wallpaper Library → Individual panel wallpapers**. Click **Choose image** beside Hierarchy, Inspector, Project, Console, VRChat SDK, Package Manager, Animator or Animation. The chosen panel gets its own style automatically. Other panels keep their settings. Click **Edit** to select that panel for the controls farther down the page. Use **Undo** to revert an assignment.
+
+Thumbnails show the first frame before cropping. In Unity, Project folders and assets share the Project setting. The browser demo models those areas separately.
+
+### Manual setup and existing library images
+
 1. In Unity, open **Nevermore → Wallpaper Library**.
 2. Under **Target editor panel**, pick a specific panel such as Hierarchy. **Turn off Inherit global theme** to unlock the controls. The panel starts with a copy of the global style.
 3. Set **Wallpaper arrangement** to **Independent panel wallpaper**.
@@ -20,7 +26,7 @@ Select Hierarchy, Project, Inspector, VRChat SDK, Console or Project folders. Pi
 
 In Unity, open **Nevermore → Theme Library** to choose **Nevermore — Winter Eclipse**. Use **Icon Assignments** for individual tab icons. Some VRChat SDK controls can cover the background. Scene and Game camera pixels stay unchanged.
 
-## 0.3.3 — Unity Editor compatibility
+## 0.3.4 — Unity Editor compatibility
 
 Editor styling remains experimental for Unity 2022.3.x on macOS Apple Silicon and Windows. The package build verifies the VPM archive, metadata, original artwork geometry, editor-only assembly, and (when .NET SDK is present) C# syntax and the actual wallpaper coordinate math. It **does not compile against Unity assemblies or verify visual behavior**.
 
@@ -30,9 +36,9 @@ Add this VPM listing once:
 
     https://raw.githubusercontent.com/y2kbeatzz-dot/Nevermore/vpm/index.json
 
-Close Unity, open Manage Project in ALCOM, and install or update Nevermore — Gothic Editor to **0.3.3**. Show Prerelease Packages is not required. Enable the Nevermore repository in Package Filters if it is hidden. Reopen Unity and wait for script compilation. Select **Nevermore → Theme Studio** directly in the main Unity menu bar (not under Tools or Window). The same menu offers shortcuts to each customization page.
+Close Unity, open Manage Project in ALCOM, and install or update Nevermore — Gothic Editor to **0.3.4**. Show Prerelease Packages is not required. Enable the Nevermore repository in Package Filters if it is hidden. Reopen Unity and wait for script compilation. Select **Nevermore → Theme Studio** directly in the main Unity menu bar (not under Tools or Window). The same menu offers shortcuts to each customization page.
 
-If the menu is absent, confirm version 0.3.3 is installed in this exact project and check Unity's Console for red C# compiler errors. Unity cannot register new editor menus until the scripts compile and reload. Nevermore → Installation Status confirms the menu assembly is loaded.
+If the menu is absent, confirm version 0.3.4 is installed in this exact project and check Unity's Console for red C# compiler errors. Unity cannot register new editor menus until the scripts compile and reload. Nevermore → Installation Status confirms the menu assembly is loaded.
 
 ### Automatic wallpaper cutter and icon placement
 
