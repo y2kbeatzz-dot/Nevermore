@@ -2,7 +2,25 @@
 
 Free, original Gothic / emo customization for actual Unity Editor workspaces. Created by **Ksyusha (Ксюша)**.
 
-## 0.3.3 — Decorated folders, automatic wallpaper cutter and native-slot icons
+[Website](https://y2kbeatzz-dot.github.io/Nevermore/) · [Interactive panel preview](https://y2kbeatzz-dot.github.io/Nevermore/#preview) · [Try Winter Eclipse](https://y2kbeatzz-dot.github.io/Nevermore/?theme=winter#preview) · [Releases](https://github.com/y2kbeatzz-dot/Nevermore/releases)
+
+## Different wallpapers in each panel
+
+1. In Unity, open **Nevermore → Wallpaper Library**.
+2. Under **Target editor panel**, pick a specific panel such as Hierarchy. **Turn off Inherit global theme** to unlock the controls. The panel starts with a copy of the global style.
+3. Set **Wallpaper arrangement** to **Independent panel wallpaper**.
+4. Click **Import PNG, JPEG or GIF**. Check **Show in actual panel** and adjust **Panel wallpaper opacity**.
+5. Choose another target such as Inspector or Console and repeat with a different image.
+
+If you previously used Auto Cut, **Return all panels to independent wallpapers** switches every panel back to separate layouts. Check inheritance on each target. To span a single picture across the workspace again, use **Import wallpaper + auto-cut across panels**.
+
+### Try a theme in your browser
+
+Select Hierarchy, Project, Inspector, VRChat SDK, Console or Project folders. Pick a local image and a tab icon, then select another panel to compare them. **Winter Eclipse** previews icy blue colors, a crescent moon and snow. The preview uses sample artwork and simplified icons. Browser choices clear on refresh and do not change your Unity project.
+
+In Unity, open **Nevermore → Theme Library** to choose **Nevermore — Winter Eclipse**. Use **Icon Assignments** for individual tab icons. Some VRChat SDK controls can cover the background. Scene and Game camera pixels stay unchanged.
+
+## 0.3.3 — Unity Editor compatibility
 
 Editor styling remains experimental for Unity 2022.3.x on macOS Apple Silicon and Windows. The package build verifies the VPM archive, metadata, original artwork geometry, editor-only assembly, and (when .NET SDK is present) C# syntax and the actual wallpaper coordinate math. It **does not compile against Unity assemblies or verify visual behavior**.
 
@@ -40,7 +58,7 @@ If the menu is absent, confirm version 0.3.3 is installed in this exact project 
 
 ### Quirks and unsupported features
 
-Unity has mixed native/IMGUI and retained-mode surfaces. An attached layer or loaded image is **not proof** of visible recoloring or wallpaper. Test the actual Hierarchy, Inspector and Project window. Some native controls, drawn backgrounds, tab chrome, context menus, and editor-specific canvases may still ignore styles. The macOS menu bar, OS windows, actual Scene/Game camera pixels, and runtime game UI are outside scope. The Unity 2022.3 native tree/style adapter is experimental and may not attach on every patch version. In particular, the VRChat SDK may paint opaque content over its own root background. Component badge availability depends on the inspector header callback. MP4 is not supported; GIF frames are capped (512×512, 24 frames) and sequences are bounded. SVG sources are included but custom bitmap imports require PNG/JPG. No separate filled/neon icon geometry modes or font override shipped yet. Themes include generated geometric artwork, not photo wallpapers.
+Unity has mixed native/IMGUI and retained-mode surfaces. An attached layer or loaded image is **not proof** of visible recoloring or wallpaper. Test the actual Hierarchy, Inspector and Project window. Some native controls, drawn backgrounds, tab chrome, context menus, and editor-specific canvases may still ignore styles. The macOS menu bar, OS windows, actual Scene/Game camera pixels, and runtime game UI are outside scope. The Unity 2022.3 native tree/style adapter is experimental and may not attach on every patch version. In particular, the VRChat SDK may paint opaque content over its own root background. Component badge availability depends on the inspector header callback. MP4 is not supported; GIFs and image sequences are bounded. SVG sources are included but custom bitmap imports require PNG/JPG. No separate filled/neon icon geometry modes or font override shipped yet. Themes include generated geometric artwork, not photo wallpapers.
 
 ### Recovery
 
@@ -56,7 +74,7 @@ See TESTING.md. All source/art is original; no formal redistribution license has
 
 In Unity, choose **Nevermore → Import .cmtheme** (also available inside Theme Library and Make Your Own Theme). Pick a CMTheme v1 file, or use **Nevermore → Import .cmtheme Folder** to import up to 40 themes at once. Nevermore copies its embedded images, icons and compatible settings to the project's local `Library/Nevermore/Media` directory, saves it as a reusable workspace theme and applies it. Switch themes in **Theme Library → Saved workspace themes**. No companion package or drag-and-drop is required. Imported themes can be exported as native .nevermore packages; keep your original files as backups because Unity's Library can be cleared.
 
-Compatibility is best-effort: CMTheme color tokens, per-panel wallpapers, common fit/size/position/rotation/flip/tint controls, GIF playback, common per-panel particles (including one extra imported image layer), tab icons, supported asset/component icons and named folder rules are translated. Folder art is decorated onto the native shell; image thumbnails stay intact. Toolbar/status/log icon replacements, unrecognized windows, all additional effect layers, advanced CM-specific filters/insets and exact style parity are not promised. Original theme creators and local artwork are preserved; nothing is uploaded. GIFs are downsampled and bounded to 96 frames (or a still in low-memory mode).
+Compatibility is best-effort: CMTheme color tokens, per-panel wallpapers, common fit/size/position/rotation/flip/tint controls, GIF playback, common per-panel particles (including one extra imported image layer), tab icons, supported asset/component icons and named folder rules are translated. Folder art is decorated onto the native shell; image thumbnails stay intact. Toolbar/status/log icon replacements, unrecognized windows, all additional effect layers, advanced CM-specific filters/insets and exact style parity are not promised. Original theme creators and local artwork are preserved; nothing is uploaded. GIFs are downsampled and may display as a still in low-memory mode.
 
 ### Native Nevermore theme collection
 
