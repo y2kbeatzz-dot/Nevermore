@@ -1,8 +1,0 @@
-{
-  "name": "Nevermore.Editor",
-  "rootNamespace": "Nevermore",
-  "includePlatforms": [
-    "Editor"
-  ],
-  "autoReferenced": true
-}
