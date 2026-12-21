@@ -1,5 +1,6 @@
 const $=s=>document.querySelector(s), grid=$('.grid'), mode=$('#mode'), pick=$('#pick'), fade=$('#fade'),choose=$('#choose')
 const names=['Hierarchy','Project','Inspector','VRChat SDK','Console','Project folders','Workspace'], images=[], opacity=Array(names.length).fill(58)
+let custom=null
 let selected=0,theme=new URLSearchParams(location.search).get('theme')==='winter'?2:0
 const colors=[['#0B0912','#231630','#F5E7FF'],['#140C13','#321B29','#FDEAF2'],['#0C131B','#1C2638','#E4F8FF']]
 const icons=['Raven','Black Rose','Crescent Moon'],overrides=[]
@@ -10,7 +11,7 @@ const presets=[['Nocturne','#CC91E6',0],['Velvet Funeral','#E090A8',90],['Winter
 const tabs=presets.map(([name,color],i)=>{
  const b=document.createElement('button')
  b.innerHTML='<i class="sw" style="--c:'+color+'"></i>'+name
- b.onclick=()=>{theme=i;render()}
+ b.onclick=()=>{theme=i;custom=null;render()}
  $('#themes').append(b);return b
 })
 const panels=[['▾ Chapel','   ◇ Main Camera','   ✧ Moonlight','   ◇ Cathedral','   ◇ Pines'],['▾ Assets','   ▰ Materials','   ▰ Prefabs','   ▰ Textures','   ▰ Scenes'],['☑ Cathedral','▾ Transform','◇ Position','◇ Rotation','◇ Scale'],['▾ Builder','◇ Avatar','◇ Validation','◇ Content Manager','◇ Settings'],['▾ Messages','✓ Scene loaded','✓ Scripts compiled','◇ 0 warnings','◇ 0 errors'],['▾ Favorites','▾ Assets','▰ Avatars','▰ Worlds','▰ Packages']].map((items,i)=>{
@@ -24,15 +25,16 @@ grid.append(snow)
 function active(){return mode.selectedIndex?panels.length:selected}
 function render(){
  const n=active()
- snow.hidden=theme!==2
- const [bg,dock,ink]=colors[theme]
+ snow.hidden=custom?custom.effect!=='Snow':theme!==2
+ $('#selection').textContent=custom?custom.name+' · palette preview':''
+ const [bg,dock,ink]=custom?[custom.background,custom.panel,custom.text]:colors[theme]
  $('#editor').style.background=bg
  $('#editor').style.setProperty('--dock',dock)
  $('#editor').style.setProperty('--ink',ink)
  choices.forEach((b,i)=>{b.disabled=n===panels.length;b.setAttribute('aria-pressed',i===1+(overrides[selected]??-1))})
  $('#motifs small').textContent=n===panels.length?'Select a panel to edit its icon':names[n]+' tab icon'
- tabs.forEach((b,i)=>b.setAttribute('aria-pressed',i===theme))
- $('#editor').style.setProperty('--a',presets[theme][1])
+ tabs.forEach((b,i)=>b.setAttribute('aria-pressed',!custom&&i===theme))
+ $('#editor').style.setProperty('--a',custom?custom.accent:presets[theme][1])
  ;[...panels,grid].forEach((b,i)=>{
  const art=i===panels.length?$('#shared'):b.querySelector('i')
  art.hidden=(n===panels.length)!==(i===panels.length)
@@ -61,3 +63,62 @@ $('#clear').onclick=()=>{opacity[active()]=58;setImage(null)}
 fade.oninput=()=>{opacity[active()]=fade.value;render()}
 $('#copy').onclick=async e=>{const b=e.currentTarget;try{await navigator.clipboard.writeText($('#url').textContent);b.textContent='Copied ✓'}catch{getSelection().selectAllChildren($('#url'));b.textContent='Copy the selected URL manually'}}
 render()
+
+let items=[],limit=9
+function showPalette(t){
+ if(![t.background,t.panel,t.text,t.accent].every(c=>typeof c==='string'&&/^#[a-fA-F0-9]{6}$/.test(c)))throw Error('Unsupported palette')
+ custom=t;render();$('#preview').scrollIntoView()
+}
+function gallery(){
+ const q=$('#find').value.trim().toLowerCase()
+ const found=items.filter(([t])=>[t.name,t.icon,t.effect].join(' ').toLowerCase().includes(q))
+ $('#total').textContent=found.length+' themes'
+ $('#catalog').replaceChildren()
+ for(const [t,data] of found.slice(0,limit)){
+  const el=document.createElement('article')
+  el.style.background=t.background;el.style.color=t.text
+  const name=document.createElement('strong'),sw=document.createElement('i'),meta=document.createElement('small'),preview=document.createElement('button'),a=document.createElement('a')
+  name.textContent=t.name
+  sw.style.background='linear-gradient(90deg,'+t.panel+' 40%,'+t.accent+' 40% 80%,'+t.text+' 80%)'
+  meta.textContent=t.icon+' · '+t.effect
+  preview.textContent='Preview palette';preview.style.color='white';preview.style.background='#191621';preview.onclick=()=>showPalette(t)
+  a.href='data:application/octet-stream;base64,'+data;a.download=t.name+'.nevermore';a.textContent='Download theme ↓'
+  el.append(name,sw,meta,preview,a);$('#catalog').append(el)
+ }
+ $('#more').style.display=found.length>limit?'inline-flex':'none'
+}
+$('#find').oninput=()=>{limit=9;gallery()}
+$('#more').onclick=()=>{limit+=12;gallery()}
+fetch('themes.json').then(r=>r.json()).then(x=>{items=x;gallery()}).catch(()=>$('#total').textContent='Could not load the collection. Reload to retry.')
+async function workspace(file){
+ if(file.size>128*1024*1024)throw Error()
+ const bytes=new Uint8Array(await file.arrayBuffer()),view=new DataView(bytes.buffer)
+ const u16=n=>view.getUint16(n,true),u32=n=>view.getUint32(n,true)
+ let end=bytes.length-22
+ while(end>=Math.max(0,bytes.length-65557)&&u32(end)!==0x06054b50)end--
+ if(end<0||u32(end)!==0x06054b50||u16(end+10)>150)throw Error()
+ let pos=u32(end+16)
+ for(let i=0;i<u16(end+10);i++){
+  if(u32(pos)!==0x02014b50)throw Error()
+  const len=u16(pos+28),name=new TextDecoder().decode(bytes.subarray(pos+46,pos+46+len))
+  if(name==='workspace.json'){
+   const at=u32(pos+42),start=at+30+u16(at+26)+u16(at+28),method=u16(pos+10)
+   if(u32(at)!==0x04034b50||u32(pos+24)>1048576||![0,8].includes(method))throw Error()
+   let stream=file.slice(start,start+u32(pos+20)).stream()
+   if(method===8)stream=stream.pipeThrough(new DecompressionStream('deflate-raw'))
+   const reader=stream.getReader(),buf=new Uint8Array(1048576)
+   let offset=0
+   for(;;){const {done,value}=await reader.read();if(done)break;if(value.length+offset>buf.length){await reader.cancel();throw Error()}buf.set(value,offset);offset+=value.length}
+   return JSON.parse(new TextDecoder().decode(buf.subarray(0,offset)))
+  }
+  pos+=46+len+u16(pos+30)+u16(pos+32)
+ }
+ throw Error()
+}
+$('#read').onchange=async e=>{
+ try{
+  const w=await workspace(e.target.files[0]),p=w.global
+  showPalette({name:String(w.name).slice(0,90),panel:p.header,background:p.background,text:p.text,accent:p.accent,effect:p.effect})
+  $('#result').textContent='Loaded global colors'
+ }catch{$('#result').textContent='Could not read this palette. Try a native .nevermore file in a current browser.'}
+}
