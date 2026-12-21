@@ -18,6 +18,23 @@ namespace Nevermore {
  }
  internal static class Themes {
   public static readonly Theme[] All={
+   new Theme {name="Nevermore",background="#0C0913",panel="#221B2E",accent="#CBA4F9",text="#F9F6FF",icon="Raven",effect="Floating Feathers",description="Midnight collection • Raven"},
+   new Theme {name="Crimson Ritual",background="#18070F",panel="#330E18",accent="#FF465E",text="#F9F6FF",icon="Ritual Ring",effect="Blood Drops",description="Midnight collection • Ritual Ring"},
+   new Theme {name="Sakura Dreams",background="#231223",panel="#3D2539",accent="#FFB4DE",text="#F9F6FF",icon="Cherry Blossom",effect="Cherry Blossoms",description="Midnight collection • Cherry Blossom"},
+   new Theme {name="Vampire's Kiss",background="#190D16",panel="#321825",accent="#F17097",text="#F9F6FF",icon="Vampire Fangs",effect="Flying Bats",description="Midnight collection • Vampire Fangs"},
+   new Theme {name="Broken Promises",background="#171719",panel="#2C2C2F",accent="#CCCCD4",text="#F9F6FF",icon="Chain",effect="Falling Crosses",description="Midnight collection • Chain"},
+   new Theme {name="Purple Haze",background="#180D32",panel="#2B1C4A",accent="#BB8DFF",text="#F9F6FF",icon="Crystal",effect="Purple Embers",description="Midnight collection • Crystal"},
+   new Theme {name="Astral Dreams",background="#090D29",panel="#1A2042",accent="#9BAFFF",text="#F9F6FF",icon="Star",effect="Shooting Stars",description="Midnight collection • Star"},
+   new Theme {name="Ocean Tears",background="#081824",panel="#142F3B",accent="#6DDCE6",text="#F9F6FF",icon="Crescent Moon",effect="Rain Splash",description="Midnight collection • Crescent Moon"},
+   new Theme {name="Inferno",background="#1F0C08",panel="#391C0F",accent="#FF974A",text="#F9F6FF",icon="Blood Drop",effect="Purple Embers",description="Midnight collection • Blood Drop"},
+   new Theme {name="Cathedral",background="#1C1514",panel="#352921",accent="#F4C187",text="#F9F6FF",icon="Cathedral",effect="Fog",description="Midnight collection • Cathedral"},
+   new Theme {name="Snowy Cat",background="#111E2D",panel="#263646",accent="#C7E8FF",text="#F9F6FF",icon="Black Cat",effect="Snow",description="Midnight collection • Black Cat"},
+   new Theme {name="Aloe",background="#0D1E1A",panel="#1B372D",accent="#88F0BD",text="#F9F6FF",icon="Feather",effect="Fireflies",description="Midnight collection • Feather"},
+   new Theme {name="OLED",background="#000000",panel="#18181E",accent="#CCCCFF",text="#F9F6FF",icon="Crescent Moon",effect="None",description="Midnight collection • Crescent Moon"},
+   new Theme {name="Lovesick",background="#220F1B",panel="#3C1C2E",accent="#FF82BA",text="#F9F6FF",icon="Broken Heart",effect="Floating Hearts",description="Midnight collection • Broken Heart"},
+   new Theme {name="Silent December",background="#0A1B19",panel="#262A28",accent="#FB9D9B",text="#F9F6FF",icon="Snowflake",effect="Snow",description="Midnight collection • Snowflake"},
+   new Theme {name="Heaven's Gate",background="#242236",panel="#3E3943",accent="#FFE5A8",text="#F9F6FF",icon="Angel Wings",effect="Floating Feathers",description="Midnight collection • Angel Wings"},
+
    new Theme {name="Nevermore — Nocturne", background="#0B0912",panel="#231630",accent="#CC91E6",text="#F5E7FF",icon="Raven",effect="Floating Feathers",description="Signature Nevermore palette: ink-black lilac, raven feathers and violet light."},
    new Theme {name="Nevermore — Velvet Funeral", background="#140C13",panel="#321B29",accent="#E090A8",text="#FDEAF2",icon="Black Rose",effect="Rose Petals",description="Signature Nevermore palette: velvet rose and muted burgundy."},
    new Theme {name="Nevermore — Winter Eclipse", background="#0C131B",panel="#1C2638",accent="#8BC8D8",text="#E4F8FF",icon="Crescent Moon",effect="Snow",description="Signature Nevermore palette: icy blue shadows and a quiet snowfall."},

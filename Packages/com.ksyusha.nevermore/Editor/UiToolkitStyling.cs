@@ -76,6 +76,8 @@ namespace Nevermore {
    catch{return false;}
   }
   static bool Animating(string kind){
+   if(EditorApplication.isCompiling||BuildPipeline.isBuildingPlayer)return false;
+   if(kind=="Project folders")kind="Project";
    if(Store.Data.lowMemory||Store.Data.reducedMotion)return false;
    if(!Store.Data.pauseInactive)return true;
    var focus=EditorWindow.focusedWindow;var mouse=EditorWindow.mouseOverWindow;
@@ -150,7 +152,7 @@ namespace Nevermore {
       if(kind=="Project"){
        var folderTree=Member(w,"m_FolderTree");var assetTree=Member(w,"m_AssetTree");
        if(folderTree!=null||assetTree!=null){
-        var treeBackground=Get("project-tree",kind,w,ProjectRegion(w,"m_TreeViewRect"),now);
+        var treeBackground=Get("project-tree",folderTree!=null?"Project folders":kind,w,ProjectRegion(w,"m_TreeViewRect"),now);
         attached+=BindTree(folderTree,treeBackground);attached+=BindTree(assetTree,treeBackground);
        }
        var listBackground=Get("project-assets",kind,w,ProjectRegion(w,"m_ListAreaRect"),now);
@@ -202,6 +204,14 @@ namespace Nevermore {
   }
   static int BindToolkit(EditorWindow w,string kind,Backdrop b,PanelStyle p,double now){
    var root=w.rootVisualElement;if(root==null||root.panel==null)return 0;
+   if(!Elements.ContainsKey(root))Elements.Add(root,new ElementBinding(root));
+   Elements[root].Track(w);
+   if(p.textSize>0)root.style.fontSize=Mathf.Clamp(p.textSize,9,24);
+   if(p.boldLabels)root.style.unityFontStyleAndWeight=FontStyle.Bold;
+   if(!string.IsNullOrEmpty(p.fontGuid)){
+    var font=AssetDatabase.LoadAssetAtPath<Font>(AssetDatabase.GUIDToAssetPath(p.fontGuid));
+    if(font)root.style.unityFont=font;
+   }
    var scrolls=root.Query<ScrollView>().ToList();
    int n=0;
    if(kind=="Inspector"){
@@ -241,10 +251,21 @@ namespace Nevermore {
     if(bg.a<.1f&&!Elements.ContainsKey(e))continue;
     if(e.resolvedStyle.backgroundImage.texture!=null||e.resolvedStyle.backgroundImage.vectorImage!=null)continue;
     SeenElements.Add(e);if(!Elements.ContainsKey(e))Elements.Add(e,new ElementBinding(e));
-    e.style.backgroundColor=Theme.Read(e is Button?p.button:name.Contains("tab")||name.Contains("header")?p.header:p.background,Color.black);
+    if(name.Contains("error")||name.Contains("warning")||name.Contains("help-box"))continue;
+    Chrome(e,p,e is Button?p.button:name.Contains("tab")||name.Contains("header")?p.header:p.background);
     n++;
    }
    return n;
+  }
+  static void Chrome(VisualElement e,PanelStyle p,string palette){
+   var tint=Theme.Read(palette,Color.black);
+   tint.a=1-Mathf.Clamp(p.glass,0,.8f);
+   e.style.backgroundColor=tint;
+   if(p.rounding>0&&e is Button){
+    float r=Mathf.Clamp(p.rounding,0,16);
+    e.style.borderTopLeftRadius=r;e.style.borderTopRightRadius=r;
+    e.style.borderBottomLeftRadius=r;e.style.borderBottomRightRadius=r;
+   }
   }
   static int TintChrome(VisualElement root,PanelStyle p){
    int count=0;
@@ -259,7 +280,7 @@ namespace Nevermore {
     if(name.Contains("preview")||name.Contains("swatch")||name.Contains("color-field")||name.Contains("progress")||name.Contains("selection"))continue;
     SeenElements.Add(e);if(!Elements.ContainsKey(e))Elements.Add(e,new ElementBinding(e));
     string palette=e is Button?p.button:name.Contains("scrollbar")||name.Contains("scroller")?p.scrollbar:name.Contains("input")||name.Contains("search")?p.search:name.Contains("toolbar")||name.Contains("header")||name.Contains("tab")?p.header:p.background;
-    e.style.backgroundColor=Theme.Read(palette,Color.black);count++;
+    Chrome(e,p,palette);count++;
    }return count;
   }
   static int BindElement(VisualElement element,Backdrop b,PanelStyle p,bool painted){
@@ -300,8 +321,26 @@ namespace Nevermore {
   }
   sealed class ElementBinding{
    readonly VisualElement e;readonly StyleColor bg,tint,color;readonly StyleBackground image;readonly StyleEnum<ScaleMode> scale;
-   internal ElementBinding(VisualElement element){e=element;bg=e.style.backgroundColor;tint=e.style.unityBackgroundImageTintColor;color=e.style.color;image=e.style.backgroundImage;scale=e.style.unityBackgroundScaleMode;}
-   internal void Restore(){try{e.style.backgroundColor=bg;e.style.backgroundImage=image;e.style.unityBackgroundImageTintColor=tint;e.style.unityBackgroundScaleMode=scale;e.style.color=color;}catch{}}
+   readonly StyleFont oldFont;
+   readonly StyleEnum<FontStyle> weight;
+   readonly StyleLength size,tl,tr,bl,br;
+   EditorWindow owner;
+   void Move(MouseMoveEvent evt){if(owner)PanelEffects.Pointer(owner,evt.mousePosition);}
+   internal void Track(EditorWindow w){
+    if(owner)return;
+    owner=w;e.RegisterCallback<MouseMoveEvent>(Move,TrickleDown.TrickleDown);
+   }
+   internal ElementBinding(VisualElement element){e=element;
+    oldFont=e.style.unityFont;weight=e.style.unityFontStyleAndWeight;size=e.style.fontSize;
+    tl=e.style.borderTopLeftRadius;tr=e.style.borderTopRightRadius;
+    bl=e.style.borderBottomLeftRadius;br=e.style.borderBottomRightRadius;
+    bg=e.style.backgroundColor;tint=e.style.unityBackgroundImageTintColor;color=e.style.color;image=e.style.backgroundImage;scale=e.style.unityBackgroundScaleMode;}
+   internal void Restore(){try{
+    if(!ReferenceEquals(owner,null)){e.UnregisterCallback<MouseMoveEvent>(Move,TrickleDown.TrickleDown);PanelEffects.Forget(owner);}
+    e.style.unityFont=oldFont;e.style.unityFontStyleAndWeight=weight;e.style.fontSize=size;
+    e.style.borderTopLeftRadius=tl;e.style.borderTopRightRadius=tr;
+    e.style.borderBottomLeftRadius=bl;e.style.borderBottomRightRadius=br;
+    e.style.backgroundColor=bg;e.style.backgroundImage=image;e.style.unityBackgroundImageTintColor=tint;e.style.unityBackgroundScaleMode=scale;e.style.color=color;}catch{}}
   }
  }
 }

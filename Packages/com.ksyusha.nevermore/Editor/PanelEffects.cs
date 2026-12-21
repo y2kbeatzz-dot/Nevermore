@@ -10,9 +10,14 @@ namespace Nevermore {
   internal static void Pointer(EditorWindow window,Vector2 point){
    if(!window)return;int id=window.GetInstanceID();if(!Pointers.TryGetValue(id,out var path)){path=new List<Vector2>(16);Pointers[id]=path;}if(path.Count==0||Vector2.Distance(path[path.Count-1],point)>3){path.Add(point);if(path.Count>16)path.RemoveAt(0);}
   }
+  internal static Vector2 Offset(EditorWindow w){
+   if(!Pointers.TryGetValue(w.GetInstanceID(),out var points)||points.Count==0)return Vector2.zero;
+   var v=points[points.Count-1];var r=w.position;
+   return new Vector2(Mathf.Clamp01(v.x/Mathf.Max(1,r.width))-.5f,.5f-Mathf.Clamp01(v.y/Mathf.Max(1,r.height)))*.04f;
+  }
   internal static void Forget(EditorWindow w){if(w)Pointers.Remove(w.GetInstanceID());}
   static string Motif(string effect){
-   switch(effect){case "Snow":return "Snowflake";case "Floating Hearts":return "Broken Heart";case "Rose Petals":return "Black Rose";case "Falling Skulls":return "Skull";case "Flying Bats":return "Bat";case "Floating Stars":case "Sparkles":return "Star";case "Floating Feathers":return "Feather";case "Purple Embers":return "Blood Drop";case "Cursor Trail":return "Star";default:return "";}
+   switch(effect){case "Cherry Blossoms":return "Cherry Blossom";case "Falling Crosses":return "Gothic Cross";case "Blood Drops":return "Blood Drop";case "Ravens":return "Raven";case "Butterflies":return "Butterfly";case "Shooting Stars":return "Star";case "Music Notes":return "Audio";case "Snow":return "Snowflake";case "Floating Hearts":return "Broken Heart";case "Rose Petals":return "Black Rose";case "Falling Skulls":return "Skull";case "Flying Bats":return "Bat";case "Floating Stars":case "Sparkles":return "Star";case "Floating Feathers":return "Feather";case "Purple Embers":return "Blood Drop";case "Cursor Trail":return "Star";default:return "";}
   }
   static bool Active(PanelStyle p,EditorWindow w)=>p.effectsEnabled&&(p.effect!="None"||p.secondaryEffect!=null)&&!Store.Data.lowMemory&&!Store.Data.reducedMotion&&(!Store.Data.pauseInactive||EditorWindow.focusedWindow==w||EditorWindow.mouseOverWindow==w)&&(!Store.Data.pausePlay||!EditorApplication.isPlayingOrWillChangePlaymode)&&!BuildPipeline.isBuildingPlayer;
   internal static IEnumerable<Particle> Particles(Rect bounds,PanelStyle p,EditorWindow window,double? sampleTime=null,bool allowFrozen=false){
@@ -33,13 +38,17 @@ namespace Nevermore {
    for(int i=0;i<density;i++){
     float seed=Mathf.Repeat(Mathf.Sin(i*91.73f+1.7f)*43758.55f,1),seed2=Mathf.Repeat(Mathf.Sin(i*17.13f+7)*9127.31f,1);
     bool rise=effect=="Fireflies"||effect=="Purple Embers"||effect=="Smoke"||effect=="Floating Hearts";
-    float size=Mathf.Clamp((5+seed*8)*sizeMultiplier,2,30),speed=effect=="Rain"? .25f:effect=="Smoke"? .018f:.06f;
+    float size=Mathf.Clamp((5+seed*8)*sizeMultiplier,2,30),speed=(effect=="Rain"||effect=="Rain Splash")? .25f:effect=="Smoke"? .018f:.06f;
     float y=Mathf.Repeat(seed2+time*speed*(rise?-1:1)*(0.6f+seed),1)*bounds.height;
     float x=Mathf.Repeat(seed+Mathf.Sin(time*.8f+i)*.035f+time*Mathf.Sin(direction*Mathf.Deg2Rad)*.035f,1)*bounds.width;
-    if(effect=="Flying Bats"){x=Mathf.Repeat(seed+time*.09f,1)*bounds.width;y=(.25f+.12f*Mathf.Sin(time*2+i)+seed2*.45f)*bounds.height;}
+    if(effect=="Flying Bats"||effect=="Ravens"||effect=="Butterflies"){x=Mathf.Repeat(seed+time*.09f,1)*bounds.width;y=(.25f+.12f*Mathf.Sin(time*2+i)+seed2*.45f)*bounds.height;}
     var c=tint;c.a*=.45f+seed*.55f;
-    if(effect=="Rain")yield return new Particle{rect=new Rect(bounds.x+x,bounds.y+y,1.5f*Mathf.Max(1,sizeMultiplier),size*2.5f),tint=c};
-    else if(effect=="Smoke"){c.a*=.18f;yield return new Particle{rect=new Rect(bounds.x+x,bounds.y+y,size*2,size*2),tint=c};}
+    if(effect=="Shooting Stars"){x=Mathf.Repeat(seed+time*.25f,1)*bounds.width;y=Mathf.Repeat(seed2+time*.25f,1)*bounds.height;}
+    if(effect=="Rain Splash"&&y>bounds.height*.94f){
+     yield return new Particle{rect=new Rect(x,bounds.height-3,size*1.5f,2),tint=c};continue;
+    }
+    if(effect=="Rain"||effect=="Rain Splash")yield return new Particle{rect=new Rect(bounds.x+x,bounds.y+y,1.5f*Mathf.Max(1,sizeMultiplier),size*2.5f),tint=c};
+    else if(effect=="Smoke"||effect=="Fog"){c.a*=.18f;yield return new Particle{rect=new Rect(bounds.x+x,bounds.y+y,size*2,size*2),tint=c};}
     else yield return new Particle{rect=new Rect(bounds.x+x,bounds.y+y,size,size),icon=motif,tint=c};
    }
   }

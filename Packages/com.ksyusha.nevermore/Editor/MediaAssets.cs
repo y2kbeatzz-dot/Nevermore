@@ -43,9 +43,9 @@ namespace Nevermore {
   }
   internal static Texture2D Frame(PanelStyle style,double time,bool animate){
    if(!style.wallpaperEnabled||string.IsNullOrWhiteSpace(style.wallpaper))return null;
-   string key=style.wallpaper+"|"+style.background+"|"+style.gradient+"|"+style.accent+"|"+style.brightness+"|"+style.contrast+"|"+style.saturation+"|"+style.blur+"|"+style.wallTint+"|"+Store.Data.lowMemory;
+   string key=style.wallRotate+"|"+style.wallInterval+"|"+style.wallpaper+"|"+style.background+"|"+style.gradient+"|"+style.accent+"|"+style.brightness+"|"+style.contrast+"|"+style.saturation+"|"+style.blur+"|"+style.wallTint+"|"+Store.Data.lowMemory;
    if(!Clips.TryGetValue(key,out var clip)){
-    if(Clips.Count>=16)ClearClips();
+    if(Clips.Count>=32)ClearClips();
     try{clip=Load(style);Clips[key]=clip;}catch(Exception e){Debug.LogWarning("Nevermore wallpaper: "+e.Message);Clips[key]=new Clip();return null;}
    }
    if(clip.Frames.Count==0)return null;if(!animate||style.wallFreeze||clip.Frames.Count==1)return clip.Frames[0];
@@ -66,7 +66,7 @@ namespace Nevermore {
    }else if(File.Exists(path)&&Path.GetExtension(path).Equals(".gif",StringComparison.OrdinalIgnoreCase)){
     foreach(var frame in GifReader.Decode(File.ReadAllBytes(path),Store.Data.lowMemory?1:96,Store.Data.lowMemory?128:256)){Process(frame.texture,s);clip.Frames.Add(frame.texture);clip.Delays.Add(frame.delay);}
    }else if(File.Exists(path)&&Image(path)){
-    var tex=ReadImage(path,1024);Process(tex,s);clip.Frames.Add(tex);clip.Delays.Add(1);
+    var tex=ReadImage(path,Store.Data.lowMemory?512:1024);Process(tex,s);clip.Frames.Add(tex);clip.Delays.Add(1);
    }
    return clip;
   }

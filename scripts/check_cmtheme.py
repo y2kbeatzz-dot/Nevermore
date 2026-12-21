@@ -51,7 +51,7 @@ namespace Nevermore {
   public static string Hex(Color c)=>c.hex;
  }
  public class PanelStyle {
-  public string panel,wallpaper,effect,defaultIcon,tabIcon,icon,header,button,search,inactiveTab,selection,activeTab,hover,border,separator,scrollbar,wallTint,fit,gradient="#000000",effectColor,effectIcon;
+  public string panel,overlay,wallpaper,effect,defaultIcon,tabIcon,icon,header,button,search,inactiveTab,selection,activeTab,hover,border,separator,scrollbar,wallTint,fit,gradient="#000000",effectColor,effectIcon;
   public bool inherit,wallpaperEnabled,effectsEnabled,onlyAssignedIcons,tabIconOverride,wallFlipX,wallFlipY,wallFreeze,effectTintImage;
   public float wallOpacity,wallZoom,wallX,wallY,rotation,blur,wallSpeed,gradientOpacity,effectSpeed,effectSize,effectOpacity,effectDirection;
   public int density; public ParticleLayer secondaryEffect;
@@ -96,6 +96,7 @@ public static class Program {
    Check(Directory.GetFiles(MediaAssets.IconDir).Length==2,"deduplicated icon + particle");
    Check(p.theme.sourceCreator=="Original"&&p.theme.sourceFormat=="CMTheme v1","source credit");
    string nativePath=Path.Combine(Root,"fixture.nevermore");
+   h.overlay=h.wallpaper;
    ThemeBundle.Export(nativePath,p);
    using(var nativeZip=ZipFile.OpenRead(nativePath)){
     Check(nativeZip.GetEntry("manifest.json")!=null&&nativeZip.GetEntry("workspace.json")!=null&&nativeZip.GetEntry("theme.json")==null,"native package has own schema");
@@ -103,6 +104,7 @@ public static class Program {
     Check(head.RootElement.GetProperty("format").GetString()=="nevermore.theme"&&head.RootElement.GetProperty("version").GetInt32()==1,"format identifier");
    }
    var copy=ThemeBundle.Import(nativePath);
+   Check(File.Exists(copy.panels.Single(x=>x.panel=="Hierarchy").overlay),"roundtrip second wallpaper");
    Check(copy.theme.sourceCreator=="Original"&&copy.theme.galleryIcons.Count==2,"roundtrip provenance and artwork");
    Check(File.Exists(copy.panels.Single(x=>x.panel=="Hierarchy").wallpaper),"roundtrip wallpaper");
    Check(copy.rules.Any(x=>x.folderName=="materials"&&x.icon.StartsWith("Custom:")),"roundtrip folder rule");

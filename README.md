@@ -4,11 +4,28 @@ Free, original Gothic / emo customization for actual Unity Editor workspaces. Cr
 
 [Website](https://y2kbeatzz-dot.github.io/Nevermore/) · [Interactive panel preview](https://y2kbeatzz-dot.github.io/Nevermore/#preview) · [Try Winter Eclipse](https://y2kbeatzz-dot.github.io/Nevermore/?theme=winter#preview) · [Releases](https://github.com/y2kbeatzz-dot/Nevermore/releases)
 
+## 0.4.0 — Midnight
+
+- In **Wallpaper Library**, click a dock on the layout map or drop a PNG, JPEG or GIF onto it. In two-column Project windows, select **Project folders** for a separate folder tree. The asset grid uses **Project**. Disable inheritance to edit a specific panel manually.
+- Drag the preview to adjust cropping, scroll to zoom, extract a palette, or add a centered upper image with its own opacity. The upper layer uses the first frame and travels with exported themes. Copy and paste a whole style between panels.
+- Try edge lighting, inactive dimming, pointer parallax and translucent controls. Font assets, sizes, bold text and corner rounding apply where UI Toolkit allows them. Font files stay in your Unity project.
+- Search the sidebar, install 17 named folder rules from Dashboard, or drop a trusted .nevermore theme onto Dashboard to apply it. Try 16 new palettes and nine new effects. Configure a second particle layer under **Particles & Effects**.
+- **Nevermore → Creator Tools** includes a project-specific welcome after Unity loads, selection review, saved-file backup, and optional texture import resizing. On macOS, Music and Spotify controls run only when clicked and can prompt for Automation permission.
+- **Performance → 8 GB / battery saver** limits backdrop detail, pauses particles and reduces refresh rate. Turn off low-memory mode and restore the desired FPS to reverse it.
+
+### Before changing assets
+
+Creator Tools reads the selected hierarchy, including inactive children. Repeated names and textures above 2K are review hints. The SDK remains authoritative for platform checks. Save scenes first. Backup includes Assets, Packages, ProjectSettings and Library/Nevermore, skips links and does not copy external dependencies. Keep backups private. Texture resizing caps the default importer at 1024 after confirmation and preserves source images. To undo it, close Unity and restore the corresponding .meta files from Library/Nevermore/Textures-*.
+
+### Compatibility
+
+The map reflects detected docks. The preview shows the background before native controls. The editor can cover some backgrounds, ignore fonts and suppress pointer events. The SDK retains ownership of its controls and status indicators. The welcome window opens after the editor loads. Audio preview and third-party menu shortcuts depend on installed versions. Back up before experimenting.
+
 ## Different wallpapers in each panel
 
 Open **Nevermore → Wallpaper Library → Individual panel wallpapers**. Click **Choose image** beside Hierarchy, Inspector, Project, Console, VRChat SDK, Package Manager, Animator or Animation. The chosen panel gets its own style automatically. Other panels keep their settings. Click **Edit** to select that panel for the controls farther down the page. Use **Undo** to revert an assignment.
 
-Thumbnails show the first frame before cropping. In Unity, Project folders and assets share the Project setting. The browser demo models those areas separately.
+Thumbnails show the first frame before cropping. Use the two-column Project view to separate its folder tree from its asset grid.
 
 ### Manual setup and existing library images
 
@@ -26,7 +43,7 @@ Select Hierarchy, Project, Inspector, VRChat SDK, Console or Project folders. Pi
 
 In Unity, open **Nevermore → Theme Library** to choose **Nevermore — Winter Eclipse**. Use **Icon Assignments** for individual tab icons. Some VRChat SDK controls can cover the background. Scene and Game camera pixels stay unchanged.
 
-## 0.3.4 — Unity Editor compatibility
+## 0.4.0 — Unity Editor compatibility
 
 Editor styling remains experimental for Unity 2022.3.x on macOS Apple Silicon and Windows. The package build verifies the VPM archive, metadata, original artwork geometry, editor-only assembly, and (when .NET SDK is present) C# syntax and the actual wallpaper coordinate math. It **does not compile against Unity assemblies or verify visual behavior**.
 
@@ -36,9 +53,9 @@ Add this VPM listing once:
 
     https://raw.githubusercontent.com/y2kbeatzz-dot/Nevermore/vpm/index.json
 
-Close Unity, open Manage Project in ALCOM, and install or update Nevermore — Gothic Editor to **0.3.4**. Show Prerelease Packages is not required. Enable the Nevermore repository in Package Filters if it is hidden. Reopen Unity and wait for script compilation. Select **Nevermore → Theme Studio** directly in the main Unity menu bar (not under Tools or Window). The same menu offers shortcuts to each customization page.
+Close Unity, open Manage Project in ALCOM, and install or update Nevermore — Gothic Editor to **0.4.0**. Show Prerelease Packages is not required. Enable the Nevermore repository in Package Filters if it is hidden. Reopen Unity and wait for script compilation. Select **Nevermore → Theme Studio** directly in the main Unity menu bar (not under Tools or Window). The same menu offers shortcuts to each customization page.
 
-If the menu is absent, confirm version 0.3.4 is installed in this exact project and check Unity's Console for red C# compiler errors. Unity cannot register new editor menus until the scripts compile and reload. Nevermore → Installation Status confirms the menu assembly is loaded.
+If the menu is absent, confirm version 0.4.0 is installed in this exact project and check Unity's Console for red C# compiler errors. Unity cannot register new editor menus until the scripts compile and reload. Nevermore → Installation Status confirms the menu assembly is loaded.
 
 ### Automatic wallpaper cutter and icon placement
 
@@ -54,17 +71,17 @@ If the menu is absent, confirm version 0.3.4 is installed in this exact project 
 - Select an actual panel in Panel Customization or RGB Color Studio. Turn off Inherit Global Theme to give it independent colors; edits notify the editor immediately.
 - Inspector and compatible UI Toolkit windows receive background textures on actual scroll viewports and structural elements. No injected foreground layers.
 - Native Unity 2022.3 Hierarchy and Project tree controllers receive independent scroll-view background styles. Project grid and Console background styles receive reversible textures in every style state, including Retina. No native GUI handler replacement.
-- 42 coordinated theme palettes, icon/accent combinations, optional original geometric backgrounds and effect presets.
+- 61 coordinated theme palettes, icon/accent combinations, optional original geometric backgrounds and effect presets.
 - 240 distinct SVG geometry files: 80 base drawings and 160 two-symbol compositions. Colors can be assigned independently; import original PNG/JPG icons and folders of icons.
 - Hierarchy native presentation icons, Project original-slot visual replacements, optional legacy badges, type rules, inherited folder rules, individual marks, and context-menu picker. Does not change scene or asset icon metadata.
 - Per-panel PNG/JPEG/GIF wallpaper and image-sequence selection. Opacity, zoom, positioning, rotation, tint, fit, contrast, saturation, brightness, limited blur, sequence/GIF speed, slideshow interval.
 - Per-panel particle/effect settings, optional motion reduction, adjustable FPS, inactive-window pause, play-mode/build pause and bounded texture caching.
 - Complete workspace preset capture, duplication, rename, deletion, undo/redo for palette changes, JSON settings exchange and portable ZIP themes with associated artwork.
-- Particles are composited into the same background texture as color and wallpaper. Inactive windows retain a frozen frame; turn off inactive-window pause for continuous animation. Cursor trails are not supported by this adapter. Diagnostics report actual native tree, style and UI Toolkit target counts.
+- Particles are composited into the same background texture as color and wallpaper. Inactive windows retain a frozen frame; turn off inactive-window pause for continuous animation. Pointer effects depend on mouse events. Diagnostics report actual native tree, style and UI Toolkit target counts.
 
 ### Quirks and unsupported features
 
-Unity has mixed native/IMGUI and retained-mode surfaces. An attached layer or loaded image is **not proof** of visible recoloring or wallpaper. Test the actual Hierarchy, Inspector and Project window. Some native controls, drawn backgrounds, tab chrome, context menus, and editor-specific canvases may still ignore styles. The macOS menu bar, OS windows, actual Scene/Game camera pixels, and runtime game UI are outside scope. The Unity 2022.3 native tree/style adapter is experimental and may not attach on every patch version. In particular, the VRChat SDK may paint opaque content over its own root background. Component badge availability depends on the inspector header callback. MP4 is not supported; GIFs and image sequences are bounded. SVG sources are included but custom bitmap imports require PNG/JPG. No separate filled/neon icon geometry modes or font override shipped yet. Themes include generated geometric artwork, not photo wallpapers.
+Unity has mixed native/IMGUI and retained-mode surfaces. An attached layer or loaded image is **not proof** of visible recoloring or wallpaper. Test the actual Hierarchy, Inspector and Project window. Some native controls, drawn backgrounds, tab chrome, context menus, and editor-specific canvases may still ignore styles. The macOS menu bar, OS windows, actual Scene/Game camera pixels, and runtime game UI are outside scope. The Unity 2022.3 native tree/style adapter is experimental and may not attach on every patch version. In particular, the VRChat SDK may paint opaque content over its own root background. Component badge availability depends on the inspector header callback. MP4 is not supported; GIFs and image sequences are bounded. SVG sources are included but custom bitmap imports require PNG/JPG. Font overrides apply to compatible inherited UI Toolkit styles only. Themes include generated geometric artwork, not photo wallpapers.
 
 ### Recovery
 

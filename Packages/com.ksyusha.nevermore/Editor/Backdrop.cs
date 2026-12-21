@@ -9,7 +9,10 @@ namespace Nevermore {
   readonly Color32[] background,pixels;
   sealed class Mask {internal Color32[] pixels;internal int width,height;}
   readonly Dictionary<string,Mask> masks=new Dictionary<string,Mask>();
-  Texture2D frame;
+  Texture2D frame,overlay;
+  PanelStyle overlayStyle;
+  Vector2 offset;
+  bool focused;
   bool initialized;
   float aspectAt;
   WallpaperSlice.Region sampleAt;
@@ -31,11 +34,21 @@ namespace Nevermore {
    float aspect=Mathf.Max(.1f,cw/ch);
    // Screen coordinates start at the top, but texture V coordinates start at the bottom.
    var sample=WallpaperSlice.Normalize(region.x,region.y,region.width,region.height,canvas.x,canvas.y,cw,ch);
-   bool changed=!initialized||current!=frame||Mathf.Abs(aspect-aspectAt)>.004f||
+   if(!string.IsNullOrEmpty(wall.overlay)&&overlayStyle==null)
+    overlayStyle=new PanelStyle{wallpaper=wall.overlay,wallpaperEnabled=true};
+   Texture2D layer=p.wallpaperEnabled&&overlayStyle!=null?MediaAssets.Frame(overlayStyle,clock,false):null;
+   bool active=EditorWindow.focusedWindow==window||EditorWindow.mouseOverWindow==window;
+   Vector2 shift=Vector2.zero;
+   if(wall.parallax&&!auto&&animate&&window&&EditorWindow.mouseOverWindow==window){
+
+    // Use the latest pointer sample captured by this window.
+    shift=PanelEffects.Offset(window);
+   }
+   bool changed=layer!=overlay||shift!=offset||(focused!=active&&p.dimInactive>0)||!initialized||current!=frame||Mathf.Abs(aspect-aspectAt)>.004f||
     Mathf.Abs(sample.x-sampleAt.x)>.002f||Mathf.Abs(sample.y-sampleAt.y)>.002f||
     Mathf.Abs(sample.width-sampleAt.width)>.002f||Mathf.Abs(sample.height-sampleAt.height)>.002f;
-   aspectAt=aspect;sampleAt=sample;
-   bool particles=p.effectsEnabled&&(p.effect!="None"||p.secondaryEffect!=null)&&p.effect!="Cursor Trail"&&!Store.Data.lowMemory&&!Store.Data.reducedMotion;
+   focused=active;offset=shift;overlay=layer;aspectAt=aspect;sampleAt=sample;
+   bool particles=p.effectsEnabled&&(p.effect!="None"||p.secondaryEffect!=null)&&!Store.Data.lowMemory&&!Store.Data.reducedMotion;
    if(!changed&&(!particles||!animate||now<paintAt))return false;
    paintAt=now+1.0/Mathf.Clamp(Store.Data.animationFPS,1,15);
    if(changed){frame=current;BuildBase(p,wall,sample,aspect,cw,ch);initialized=true;}
@@ -53,6 +66,10 @@ namespace Nevermore {
    bg=Color.Lerp(Theme.Read(p.header,bg),bg,Mathf.Clamp01(p.opacity));bg.a=1;gradient.a=1;
    Color32[] source=frame?MediaAssets.Pixels(frame):null;
    int sw=frame?frame.width:1,sh=frame?frame.height:1;
+   var top=overlay?overlay.GetPixels32():null;
+   int tw=overlay?overlay.width:1,th=overlay?overlay.height:1;
+   float ratio=(float)tw/th/aspect;
+   Color glow=Theme.Read(p.accent,Color.white);
    float imageAspect=(float)sw/sh;
    float sx=1,sy=1;
    if(wall.fit=="Fit"){if(imageAspect>aspect)sy=imageAspect/aspect;else sx=aspect/imageAspect;}
@@ -71,12 +88,23 @@ namespace Nevermore {
       float tileW=Mathf.Max(24,Mathf.Min(sw,256)*zoom),tileH=Mathf.Max(24,tileW/imageAspect);
       fx=Mathf.Repeat(rx*cw/tileW+wall.wallX,1);fy=Mathf.Repeat(ry*ch/tileH+1-wall.wallY,1);
      }
-     if(wall.wallFlipX)fx=1-fx;if(wall.wallFlipY)fy=1-fy;
+     fx+=offset.x;fy+=offset.y;if(wall.wallFlipX)fx=1-fx;if(wall.wallFlipY)fy=1-fy;
      if(fx>=0&&fx<=1&&fy>=0&&fy<=1){
       Color wallpaper=source[Mathf.Clamp((int)(fy*sh),0,sh-1)*sw+Mathf.Clamp((int)(fx*sw),0,sw-1)];
       c=Color.Lerp(c,wallpaper,wallpaper.a*Mathf.Clamp01(p.wallOpacity));
      }
     }
+    if(top!=null){
+     float tx=(WallpaperSlice.U(sample,u)-.5f)/Mathf.Max(1,ratio)+.5f;
+     float ty=(WallpaperSlice.V(sample,v)-.5f)*Mathf.Min(1,ratio)+.5f;
+     Color over=top[Mathf.Clamp((int)(ty*th),0,th-1)*tw+Mathf.Clamp((int)(tx*tw),0,tw-1)];
+     c=Color.Lerp(c,over,over.a*wall.overlayOpacity);
+    }
+    if(p.edgeGlow>0){
+     float edge=Mathf.Min(Mathf.Min(u,1-u),Mathf.Min(v,1-v));
+     c=Color.Lerp(c,glow,p.edgeGlow*Mathf.Exp(-edge*45));
+    }
+    if(!focused)c=Color.Lerp(c,Color.black,p.dimInactive);
     c.a=1;background[y*size+x]=c;
    }
   }

@@ -1,5 +1,22 @@
 # Changelog
 
+## 0.4.0 — Midnight
+
+- In **Wallpaper Library**, click a dock on the layout map or drop a PNG, JPEG or GIF onto it. In two-column Project windows, select **Project folders** for a separate folder tree. The asset grid uses **Project**. Disable inheritance to edit a specific panel manually.
+- Drag the preview to adjust cropping, scroll to zoom, extract a palette, or add a centered upper image with its own opacity. The upper layer uses the first frame and travels with exported themes. Copy and paste a whole style between panels.
+- Try edge lighting, inactive dimming, pointer parallax and translucent controls. Font assets, sizes, bold text and corner rounding apply where UI Toolkit allows them. Font files stay in your Unity project.
+- Search the sidebar, install 17 named folder rules from Dashboard, or drop a trusted .nevermore theme onto Dashboard to apply it. Try 16 new palettes and nine new effects. Configure a second particle layer under **Particles & Effects**.
+- **Nevermore → Creator Tools** includes a project-specific welcome after Unity loads, selection review, saved-file backup, and optional texture import resizing. On macOS, Music and Spotify controls run only when clicked and can prompt for Automation permission.
+- **Performance → 8 GB / battery saver** limits backdrop detail, pauses particles and reduces refresh rate. Turn off low-memory mode and restore the desired FPS to reverse it.
+
+### Before changing assets
+
+Creator Tools reads the selected hierarchy, including inactive children. Repeated names and textures above 2K are review hints. The SDK remains authoritative for platform checks. Save scenes first. Backup includes Assets, Packages, ProjectSettings and Library/Nevermore, skips links and does not copy external dependencies. Keep backups private. Texture resizing caps the default importer at 1024 after confirmation and preserves source images. To undo it, close Unity and restore the corresponding .meta files from Library/Nevermore/Textures-*.
+
+### Compatibility
+
+The map reflects detected docks. The preview shows the background before native controls. The editor can cover some backgrounds, ignore fonts and suppress pointer events. The SDK retains ownership of its controls and status indicators. The welcome window opens after the editor loads. Audio preview and third-party menu shortcuts depend on installed versions. Back up before experimenting.
+
 ## 0.3.4 — Individual panel wallpapers
 
 - Assign an image directly to one of eight editor panels in Wallpaper Library, including VRChat SDK.

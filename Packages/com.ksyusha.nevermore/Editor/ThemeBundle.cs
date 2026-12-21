@@ -17,16 +17,21 @@ namespace Nevermore {
    var preset=JsonUtility.FromJson<WorkspacePreset>(JsonUtility.ToJson(original));var walls=new List<PanelStyle>{preset.global};walls.AddRange(preset.panels);var media=new Dictionary<string,string>();int num=0;
    using(var file=File.Create(path))using(var zip=new ZipArchive(file,ZipArchiveMode.Create)){
     foreach(var panel in walls){
-     if(panel==null||string.IsNullOrEmpty(panel.wallpaper))continue;string source=panel.wallpaper;
-     if(source.StartsWith("builtin:",StringComparison.Ordinal))continue;
+     if(panel==null)continue;
+     panel.wallpaper=Pack(panel.wallpaper);
+     panel.overlay=Pack(panel.overlay);
+    }
+    string Pack(string source){
+     if(string.IsNullOrEmpty(source))return "";
+     if(source.StartsWith("builtin:",StringComparison.Ordinal))return source;
      if(!Path.GetFullPath(source).StartsWith(Path.GetFullPath(MediaAssets.WallDir)+Path.DirectorySeparatorChar,StringComparison.Ordinal))throw new Exception("Wallpaper must be imported into Nevermore first.");
-     if(!File.Exists(source)&&!Directory.Exists(source)){panel.wallpaper="";continue;}
+     if(!File.Exists(source)&&!Directory.Exists(source)){return "";}
      if(!media.TryGetValue(source,out string target)){
       target="wall/"+(++num);media[source]=target;
       if(Directory.Exists(source)){foreach(var image in Directory.GetFiles(source).Where(x=>IsImage(x)).Take(32))Copy(zip,image,target+"/"+Path.GetFileName(image));}
       else {target+=Path.GetExtension(source).ToLowerInvariant();media[source]=target;Copy(zip,source,target);}
      }
-     panel.wallpaper="pack:"+target;
+     return "pack:"+target;
     }
     var icons=new HashSet<string>(preset.theme?.galleryIcons??new List<string>());foreach(var rule in preset.rules??new List<IconRule>())if(rule!=null&&rule.icon!=null&&rule.icon.StartsWith("Custom:"))icons.Add(rule.icon);
     foreach(var panel in walls)if(panel!=null){if(panel.defaultIcon!=null&&panel.defaultIcon.StartsWith("Custom:"))icons.Add(panel.defaultIcon);if(panel.tabIcon!=null&&panel.tabIcon.StartsWith("Custom:"))icons.Add(panel.tabIcon);if(panel.effectIcon!=null&&panel.effectIcon.StartsWith("Custom:"))icons.Add(panel.effectIcon);if(panel.secondaryEffect?.icon!=null&&panel.secondaryEffect.icon.StartsWith("Custom:"))icons.Add(panel.secondaryEffect.icon);}
@@ -74,6 +79,7 @@ namespace Nevermore {
      }
      var panels=new List<PanelStyle>{preset.global};panels.AddRange(preset.panels??new List<PanelStyle>());
      foreach(var panel in panels){if(panel==null)continue;if(panel.wallpaper!=null&&panel.wallpaper.StartsWith("pack:wall/")){var relative=panel.wallpaper.Substring(5);var full=Path.GetFullPath(Path.Combine(root,relative));panel.wallpaper=full.StartsWith(Path.GetFullPath(root)+Path.DirectorySeparatorChar,StringComparison.Ordinal)&& (File.Exists(full)||Directory.Exists(full))?full:"";}else if(string.IsNullOrEmpty(panel.wallpaper)||!panel.wallpaper.StartsWith("builtin:",StringComparison.Ordinal))panel.wallpaper="";
+      if(panel.overlay!=null&&panel.overlay.StartsWith("pack:wall/")){var relative=panel.overlay.Substring(5);var full=Path.GetFullPath(Path.Combine(root,relative));panel.overlay=full.StartsWith(Path.GetFullPath(root)+Path.DirectorySeparatorChar,StringComparison.Ordinal)&& (File.Exists(full)||Directory.Exists(full))?full:"";}else if(string.IsNullOrEmpty(panel.overlay)||!panel.overlay.StartsWith("builtin:",StringComparison.Ordinal))panel.overlay="";
       if(panel.defaultIcon!=null&&icons.TryGetValue(panel.defaultIcon,out var newIcon))panel.defaultIcon=newIcon;
       if(panel.tabIcon!=null&&icons.TryGetValue(panel.tabIcon,out var newTabIcon))panel.tabIcon=newTabIcon;
       if(panel.effectIcon!=null&&icons.TryGetValue(panel.effectIcon,out var newEffectIcon))panel.effectIcon=newEffectIcon;
