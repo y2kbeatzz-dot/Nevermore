@@ -34,6 +34,8 @@ namespace Nevermore
 
         void OnEnable()
         {
+            wantsMouseMove = true;
+            LoadArt();
             avatarType = ComponentType(Descriptor);
             optimizerType = ComponentType("d4rkAvatarOptimizer");
             Store.Changed += Repaint;
@@ -45,6 +47,10 @@ namespace Nevermore
         void OnDisable()
         {
             ClearImage();
+            if (bannerOwned && banner) DestroyImmediate(banner);
+            banner = null;
+            bannerOwned = false;
+            labels.Clear();
             Store.Changed -= Repaint;
             Undo.undoRedoPerformed -= Refresh;
             EditorApplication.hierarchyChanged -= Refresh;
@@ -111,46 +117,214 @@ namespace Nevermore
         Color accent;
         string lastUpload = "";
 
+        static readonly Color Ink = new Color32(18, 15, 26, 255);
+        static readonly Color Surface = new Color32(35, 29, 46, 255);
+        static readonly Color Edge = new Color32(66, 54, 83, 255);
+        static readonly Color Paper = new Color32(248, 243, 255, 255);
+        static readonly Color Muted = new Color32(199, 187, 215, 255);
+        static readonly Color Lilac = new Color32(204, 173, 255, 255);
+        bool expanded, bannerOwned;
+        readonly Dictionary<int, GUIStyle> labels = new Dictionary<int, GUIStyle>();
+
+        static Rect Row(float height) => GUILayoutUtility.GetRect(1, height, GUILayout.ExpandWidth(true));
+        static Rect Inset(Rect r, float n) => new Rect(r.x+n, r.y+n, r.width-2*n, r.height-2*n);
+
+        static void Fill(Rect r, Color color, float radius = 7)
+        {
+            if (Event.current.type != EventType.Repaint || r.width <= 0 || r.height <= 0) return;
+            GUI.DrawTexture(r, Texture2D.whiteTexture, ScaleMode.StretchToFill, true, 0, color, 0, radius);
+        }
+
+        GUIStyle FontFor(int size, bool bold, TextAnchor align)
+        {
+            int key = size * 100 + (bold ? 20 : 0) + (int)align;
+            if (labels.TryGetValue(key, out var font)) return font;
+            return labels[key] = new GUIStyle(GUIStyle.none)
+            {
+                font = EditorStyles.label.font,
+                fontSize = size, fontStyle = bold ? FontStyle.Bold : FontStyle.Normal,
+                alignment = align, clipping = TextClipping.Clip, richText = false
+            };
+        }
+
+        void Caption(Rect r, string text, Color color, int size = 12, bool bold = false,
+            TextAnchor align = TextAnchor.MiddleLeft)
+        {
+            if (Event.current.type != EventType.Repaint) return;
+            var font = FontFor(size, bold, align);
+            font.normal.textColor = color;
+            font.Draw(r, new GUIContent(text), false, false, false, false);
+        }
+
+        void Note(string text)
+        {
+            var font = new GUIStyle(FontFor(11, false, TextAnchor.MiddleLeft)) { wordWrap = true };
+            font.normal.textColor = Muted;
+            GUILayout.Space(4);
+            GUILayout.Label(text, font, GUILayout.ExpandWidth(true));
+            GUILayout.Space(4);
+        }
+
+        bool Press(Rect r, string text, bool primary = false)
+        {
+            bool hover = GUI.enabled && r.Contains(Event.current.mousePosition);
+            Color bg = primary ? (GUI.enabled ? accent : Edge) : (hover ? Edge : Surface);
+            Fill(r, primary ? bg : (hover ? accent : Edge), 7);
+            Fill(Inset(r,1), primary && hover ? Color.Lerp(accent, Color.white, .22f) : bg, 6);
+            Caption(Inset(r,2), text, primary && GUI.enabled ? Ink : GUI.enabled ? Paper : Muted,
+                primary ? 13 : 11, true, TextAnchor.MiddleCenter);
+            if (GUI.enabled) EditorGUIUtility.AddCursorRect(r, MouseCursor.Link);
+            return GUI.Button(r, GUIContent.none, GUIStyle.none);
+        }
+
+        bool ActionRow(string text, bool primary = false)
+        {
+            GUILayout.Space(5);
+            return Press(Row(primary ? 36 : 29), text, primary);
+        }
+
+        bool Check(string text, bool value)
+        {
+            var r = Row(24);
+            var box = new Rect(r.x, r.y+5, 14, 14);
+            Fill(box, value ? accent : Edge, 4);
+            if (value) Caption(box, "✓", Ink, 11, true, TextAnchor.MiddleCenter);
+            else Fill(Inset(box,1), Surface, 3);
+            Caption(new Rect(r.x+21,r.y,r.width-21,r.height),text,Paper,11);
+            return GUI.Toggle(r, value, GUIContent.none, GUIStyle.none);
+        }
+
+        void LoadArt()
+        {
+            // Decode the original JPEG. Texture importer settings and platform overrides
+            // can otherwise leave the banner black after a build target switch.
+            const string asset = "Packages/com.ksyusha.nevermore/Editor/RavenBanner.jpg";
+            Texture2D raw = null;
+            try
+            {
+                var package = UnityEditor.PackageManager.PackageInfo.FindForAssetPath(asset);
+                var file = package == null ? asset : System.IO.Path.Combine(package.resolvedPath, "Editor", "RavenBanner.jpg");
+                var bytes = System.IO.File.ReadAllBytes(file);
+                raw = new Texture2D(2,2,TextureFormat.RGBA32,false) { hideFlags = HideFlags.HideAndDontSave };
+                if (raw.LoadImage(bytes, true))
+                {
+                    banner = raw;
+                    bannerOwned = true;
+                    return;
+                }
+            }
+            catch (Exception ex) { Debug.LogWarning("Raven banner: " + ex.Message); }
+            if (raw) DestroyImmediate(raw);
+            banner = AssetDatabase.LoadAssetAtPath<Texture2D>(asset);
+        }
+
         void Header()
         {
             var style = Workspace.For("VRChat SDK");
-            var lavender = new Color(.82f,.69f,1f);
             accent = Store.Data.enabled && style != null && style.enabled ?
-                Color.Lerp(style.ColorOf(style.accent, lavender), Color.white, .28f) : lavender;
-            if (!banner) banner = AssetDatabase.LoadAssetAtPath<Texture2D>(
-                "Packages/com.ksyusha.nevermore/Editor/RavenBanner.jpg");
-            var rect = GUILayoutUtility.GetRect(1, Mathf.Clamp(position.width / 3f, 98, 180), GUILayout.ExpandWidth(true));
-            EditorGUI.DrawRect(rect, new Color(.065f,.035f,.105f));
-            if (banner) GUI.DrawTexture(rect, banner, ScaleMode.ScaleAndCrop);
-            var ink = new GUIStyle(EditorStyles.boldLabel);
-            var x = rect.x + 15;
-            var y = rect.center.y - 37;
-            ink.fontSize = 12;
-            ink.normal.textColor = new Color(.87f,.76f,1f);
-            GUI.Label(new Rect(x,y,180,17), "NEVERMORE   /   SDK", ink);
-            ink.fontSize = 29;
-            ink.normal.textColor = Color.white;
-            GUI.Label(new Rect(x-1,y+13,170,39), "Raven", ink);
-            ink.fontSize = 11;
-            ink.normal.textColor = new Color(.94f,.89f,1f);
-            GUI.Label(new Rect(x,y+54,205,17), "Made by Ksyusha (Ксюша)", ink);
-            EditorGUI.DrawRect(new Rect(rect.x,rect.yMax-2,rect.width,2), accent);
+                Color.Lerp(style.ColorOf(style.accent, Lilac), Lilac, .62f) : Lilac;
+            var r = Row(Mathf.Clamp(position.width * .29f, 96, 156));
+            Fill(r, Surface, 0);
+            if (banner && Event.current.type == EventType.Repaint && r.width > 0 && r.height > 0)
+                GUI.DrawTexture(r, banner, ScaleMode.ScaleAndCrop, false);
+            var x = r.x + 17;
+            var y = r.center.y - 36;
+            Caption(new Rect(x,y,176,14), "N E V E R M O R E    /    S D K", Lilac, 9, true);
+            Caption(new Rect(x-1,y+11,175,41), "Raven", Paper, 31, true);
+            Caption(new Rect(x,y+53,185,17), "Made by Ksyusha (Ксюша)", Paper, 11);
         }
 
         void Tabs()
         {
-            using (new EditorGUILayout.HorizontalScope())
+            var r = Row(43);
+            var track = Inset(r, 6);
+            Fill(track, Surface, 9);
+            for (int i=0; i<pages.Length; i++)
             {
-                for (int i = 0; i < pages.Length; i++)
+                float width = track.width / pages.Length;
+                var tab = Inset(new Rect(track.x+i*width,track.y,width,track.height), 3);
+                if (page == i) Fill(tab, Color.Lerp(Surface, accent, .23f), 7);
+                else if (tab.Contains(Event.current.mousePosition)) Fill(tab, Edge);
+                Caption(tab, pages[i], i == page ? accent : Muted, 12, true, TextAnchor.MiddleCenter);
+                if (GUI.Button(tab, GUIContent.none, GUIStyle.none))
                 {
-                    var r = GUILayoutUtility.GetRect(1, 32, GUILayout.ExpandWidth(true));
-                    EditorGUI.DrawRect(r, i == page ? new Color(.23f,.15f,.32f) : new Color(.095f,.07f,.14f));
-                    if (i == page) EditorGUI.DrawRect(new Rect(r.x,r.yMax-2,r.width,2), accent);
-                    var label = new GUIStyle(EditorStyles.boldLabel) { alignment = TextAnchor.MiddleCenter };
-                    label.normal.textColor = i == page ? accent : Color.white;
-                    if (GUI.Button(r, pages[i], label)) { page = i; scroll = Vector2.zero; GUI.FocusControl(null); }
+                    page = i;
+                    scroll = Vector2.zero;
+                    GUI.FocusControl(null);
                 }
             }
+        }
+
+        void SourceRow()
+        {
+            var target = EditorUserBuildSettings.activeBuildTarget;
+            string platform = target == BuildTarget.StandaloneWindows64 ? "PC · Windows" :
+                target == BuildTarget.Android ? "Quest · Android" : target.ToString();
+            var r = Row(22);
+            Caption(r,"SCENE AVATAR",Muted,10,true);
+            Caption(r,platform,accent,11,true,TextAnchor.MiddleRight);
+            r = Row(32);
+            var pick = new Rect(r.x,r.y,r.width-94,32);
+            Fill(pick,Surface);
+            Caption(new Rect(r.x+10,r.y,pick.width-35,32),avatar ? avatar.name : "Choose an avatar",Paper,12,true);
+            Caption(new Rect(pick.xMax-23,r.y,20,32),"▾",accent,13,true);
+            if (GUI.Button(pick, GUIContent.none, GUIStyle.none)) ChooseAvatar();
+            if (Press(new Rect(r.xMax-88,r.y,88,32),"Use selection")) Pick(Selection.activeGameObject);
+            var evt = Event.current;
+            if (GUI.enabled && pick.Contains(evt.mousePosition) &&
+                (evt.type == EventType.DragUpdated || evt.type == EventType.DragPerform))
+            {
+                var obj = DragAndDrop.objectReferences.OfType<GameObject>().FirstOrDefault(o => Root(o));
+                DragAndDrop.visualMode = obj ? DragAndDropVisualMode.Link : DragAndDropVisualMode.Rejected;
+                if (obj && evt.type == EventType.DragPerform) { DragAndDrop.AcceptDrag(); Pick(obj); }
+                evt.Use();
+            }
+            GUILayout.Space(7);
+        }
+
+        string Entry(Rect r, string value, string key, bool multi)
+        {
+            Fill(r, GUI.GetNameOfFocusedControl() == key ? accent : Edge);
+            Fill(Inset(r,1), Surface, 6);
+            var font = new GUIStyle(GUIStyle.none) { font = EditorStyles.textField.font,
+                fontSize = 12, alignment = multi ? TextAnchor.UpperLeft : TextAnchor.MiddleLeft,
+                wordWrap = multi, clipping = TextClipping.Clip, padding = new RectOffset(8,8,5,5) };
+            font.normal.textColor = font.focused.textColor = font.hover.textColor = font.active.textColor = Paper;
+            GUI.SetNextControlName(key);
+            return multi ? EditorGUI.TextArea(r,value,font) : EditorGUI.TextField(r,value,font);
+        }
+
+        void NewListing()
+        {
+            var row = Row(113);
+            float width = Mathf.Clamp(row.width * .31f, 86, 145);
+            var image = new Rect(row.x,row.y+3,width,108);
+            Fill(image, Edge, 9);
+            Fill(Inset(image,1), Surface, 8);
+            if (preview) GUI.DrawTexture(new Rect(image.x+4,image.y+4,width-8,77),preview,ScaleMode.ScaleToFit);
+            else
+            {
+                Caption(new Rect(image.x,image.y+8,width,39),"+",accent,28,false,TextAnchor.MiddleCenter);
+                Caption(new Rect(image.x,image.y+43,width,20),"Thumbnail",Paper,11,true,TextAnchor.MiddleCenter);
+                Caption(new Rect(image.x,image.y+60,width,16),"PNG / JPG",Muted,10,false,TextAnchor.MiddleCenter);
+            }
+            Caption(new Rect(image.x,image.yMax-26,width,21),preview ? "Change" : "Choose file",accent,11,true,TextAnchor.MiddleCenter);
+            if (GUI.Button(image,GUIContent.none,GUIStyle.none)) ChooseImage();
+            float x = image.xMax+10, w = row.xMax-x;
+            Caption(new Rect(x,row.y,w,17),"Avatar name",Muted,11,true);
+            titleText = Entry(new Rect(x,row.y+18,w,28),titleText,"raven-title",false);
+            Caption(new Rect(x,row.y+49,w,17),"Description",Muted,11,true);
+            details = Entry(new Rect(x,row.y+67,w,44),details,"raven-description",true);
+            GUILayout.Space(8);
+            var fold = Row(30);
+            Fill(fold,Surface);
+            Caption(new Rect(fold.x+10,fold.y,fold.width-20,30),"Content warnings",Paper,11,true);
+            int count = warnings.Count(v => v);
+            Caption(new Rect(fold.x,fold.y,fold.width-10,30),
+                (count == 0 ? "None" : count + " selected") + (expanded ? "   −" : "   +"),accent,11,true,TextAnchor.MiddleRight);
+            if (GUI.Button(fold,GUIContent.none,GUIStyle.none)) expanded = !expanded;
+            if (expanded)
+                for (int i=0;i<warnings.Length;i++) warnings[i] = Check(warningNames[i],warnings[i]);
         }
 
         void ChooseAvatar()
@@ -202,6 +376,7 @@ namespace Nevermore
             catch (Exception ex) { EditorGUILayout.HelpBox(ex.Message, MessageType.Error); return; }
             if (draftTarget != avatar || draftId != id)
             {
+                expanded = false;
                 draftTarget = avatar;
                 draftId = id;
                 titleText = avatar.name;
@@ -217,49 +392,35 @@ namespace Nevermore
             bool signedIn = false;
             try { RavenPublisher.Account(out login); signedIn = true; }
             catch (Exception e) { login = e.Message; }
-            using (new EditorGUILayout.VerticalScope(EditorStyles.helpBox))
+            var accountRow = Row(29);
+            Fill(new Rect(accountRow.x,accountRow.center.y-3,6,6),signedIn ? new Color(.5f,.91f,.72f) : new Color(1,.72f,.43f),3);
+            Caption(new Rect(accountRow.x+12,accountRow.y,accountRow.width-117,29),
+                signedIn ? login : "Sign in to VRChat",Paper,12,true);
+            if (Press(new Rect(accountRow.xMax-98,accountRow.y,98,27),signedIn ? "SDK panel" : "Open SDK")) OpenSdk();
+            if (!signedIn && !login.StartsWith("Sign in",StringComparison.Ordinal)) Note(login);
+            GUILayout.Space(6);
+            var line = Row(25);
+            Caption(line,create ? "New avatar" : "Linked avatar",Paper,14,true);
+            Caption(line,create ? "PRIVATE" : "UPDATE",accent,10,true,TextAnchor.MiddleRight);
+            if (create) NewListing();
+            else
             {
-                GUILayout.Label(create ? "New avatar   /   Private" : "Update linked avatar", EditorStyles.boldLabel);
-                GUILayout.Label("Account   ·   " + login, EditorStyles.wordWrappedLabel);
-                if (!create)
-                {
-                    EditorGUILayout.SelectableLabel(id, EditorStyles.miniLabel, GUILayout.Height(19));
-                    if (GUILayout.Button("Copy blueprint ID")) EditorGUIUtility.systemCopyBuffer = id;
-                    EditorGUILayout.HelpBox("Keeps the existing name, description, visibility, tags and thumbnail. Check them in the SDK before uploading changes.", MessageType.Info);
-                }
-                else
-                {
-                    EditorGUILayout.LabelField("Avatar name");
-                    titleText = EditorGUILayout.TextField(titleText);
-                    EditorGUILayout.LabelField("Description");
-                    details = EditorGUILayout.TextArea(details, GUILayout.MinHeight(45));
-                    if (preview)
-                    {
-                        var r = GUILayoutUtility.GetRect(1,125,GUILayout.ExpandWidth(true));
-                        EditorGUI.DrawRect(r, new Color(.04f,.03f,.07f));
-                        GUI.DrawTexture(r, preview, ScaleMode.ScaleToFit);
-                        GUILayout.Label($"{preview.width} × {preview.height}   ·   {System.IO.Path.GetFileName(imagePath)}", EditorStyles.miniLabel);
-                    }
-                    if (GUILayout.Button(preview ? "Change thumbnail" : "Choose thumbnail   ·   PNG or JPEG", GUILayout.Height(26))) ChooseImage();
-                    GUILayout.Space(5);
-                    GUILayout.Label("Content warnings", EditorStyles.boldLabel);
-                    for (int i = 0; i < warnings.Length; i++)
-                        warnings[i] = EditorGUILayout.ToggleLeft(warningNames[i], warnings[i]);
-                }
+                Note(id);
+                if (ActionRow("Copy blueprint ID")) EditorGUIUtility.systemCopyBuffer = id;
+                Note("Existing visibility, tags and thumbnail will be kept. Review them in the SDK first.");
             }
-            if (!supported) EditorGUILayout.HelpBox("Switch Unity to Android, Windows x64 or iOS in Build Settings.", MessageType.Warning);
-            if (!avatar.activeInHierarchy) EditorGUILayout.HelpBox("Enable this avatar before building.", MessageType.Warning);
-            if (create && (!preview || string.IsNullOrWhiteSpace(titleText)))
-                EditorGUILayout.HelpBox("Add a name and thumbnail to continue.", MessageType.Info);
-            rights = EditorGUILayout.ToggleLeft("I have upload rights and reviewed the warnings.", rights);
+            GUILayout.Space(6);
+            rights = Check("I have upload rights and reviewed the warnings.", rights);
+            if (!supported) Note("Switch to Android, Windows x64 or iOS in Build Settings.");
+            else if (!avatar.activeInHierarchy) Note("Enable the avatar before building.");
+            else if (create && (!preview || string.IsNullOrWhiteSpace(titleText)))
+                Note(!preview && string.IsNullOrWhiteSpace(titleText) ? "Add a name and thumbnail." :
+                    !preview ? "Choose a thumbnail to continue." : "Enter an avatar name.");
             using (new EditorGUI.DisabledScope(!rights || !signedIn || !supported || !avatar.activeInHierarchy ||
                 EditorApplication.isPlayingOrWillChangePlaymode || EditorApplication.isCompiling ||
                 (create && (!preview || string.IsNullOrWhiteSpace(titleText)))))
             {
-                var old = GUI.backgroundColor;
-                GUI.backgroundColor = accent;
-                bool send = GUILayout.Button(create ? "Review & upload private avatar" : "Review & update avatar", GUILayout.Height(36));
-                GUI.backgroundColor = old;
+                bool send = ActionRow(create ? "Review private upload" : "Review avatar update", true);
                 if (send)
                 {
                     GUI.FocusControl(null);
@@ -272,7 +433,7 @@ namespace Nevermore
                     };
                 }
             }
-            GUILayout.Label("Keep the VRChat SDK panel open. Raven asks for confirmation before uploading.", EditorStyles.wordWrappedMiniLabel);
+            Note("Keep the SDK panel open. You’ll confirm before uploading.");
         }
 
         async void Upload()
@@ -333,91 +494,103 @@ namespace Nevermore
             finally { publishing = false; if (this) Repaint(); }
         }
 
+        void OpenSdk()
+        {
+            if (!EditorApplication.ExecuteMenuItem("VRChat SDK/Show Control Panel"))
+                status = "Open the control panel from VRChat SDK or check the SDK installation.";
+        }
+
         void DrawRaven()
         {
-            Header();
-            Tabs();
-            if (publishing) EditorGUI.ProgressBar(GUILayoutUtility.GetRect(1, 19, GUILayout.ExpandWidth(true)), fraction, status);
-            else if (!string.IsNullOrEmpty(status)) EditorGUILayout.HelpBox(status, MessageType.Info);
-            using (new EditorGUI.DisabledScope(publishing || testing))
-            using (var view = new EditorGUILayout.ScrollViewScope(scroll))
+            var old = GUI.color;
+            var oldContent = GUI.contentColor;
+            var oldBackground = GUI.backgroundColor;
+            GUI.color = GUI.contentColor = GUI.backgroundColor = Color.white;
+            try
             {
-                scroll = view.scrollPosition;
-                GUILayout.Space(6);
-                using (new EditorGUILayout.HorizontalScope())
+                if (Event.current.type == EventType.MouseMove) Repaint();
+                Fill(new Rect(0,0,position.width,position.height),Ink,0);
+                Header();
+                Tabs();
+                using (var view = new EditorGUILayout.ScrollViewScope(scroll))
+                using (new EditorGUILayout.VerticalScope(new GUIStyle { padding = new RectOffset(14,14,1,12) }))
                 {
-                    if (GUILayout.Button("VRChat SDK panel") &&
-                        !EditorApplication.ExecuteMenuItem("VRChat SDK/Show Control Panel"))
-                        status = "Open the control panel from VRChat SDK or check the SDK installation.";
-                    if (GUILayout.Button("Creator Tools")) MidnightTools.Open();
-                }
-                EditorGUILayout.LabelField("Build target", EditorUserBuildSettings.activeBuildTarget.ToString());
-                if (lastUpload.Length > 0) GUILayout.Label("Last upload   " + lastUpload, EditorStyles.wordWrappedMiniLabel);
-                if (avatarType == null)
-                {
-                    EditorGUILayout.HelpBox("Avatar tools require VRChat SDK – Avatars. For worlds, use the SDK panel above.", MessageType.Info);
-                    return;
-                }
-
-                using (new EditorGUILayout.HorizontalScope())
-                {
-                    EditorGUI.BeginChangeCheck();
-                    var next = (GameObject)EditorGUILayout.ObjectField(avatar, typeof(GameObject), true);
-                    if (EditorGUI.EndChangeCheck()) Pick(next);
-                    if (GUILayout.Button("Scene ▾", GUILayout.Width(66))) ChooseAvatar();
-                    if (GUILayout.Button("Selection", GUILayout.Width(75))) Pick(Selection.activeGameObject);
-                }
-                if (!avatar || Root(avatar) != avatar)
-                {
-                    EditorGUILayout.HelpBox("Drag a scene avatar here. Selecting parts during review keeps the avatar pinned.", MessageType.Info);
-                    if (optimizerType == null) InstallHelp();
-                    return;
-                }
-
-                if (page == 0) { PublishPage(); return; }
-                if (page == 2)
-                using (new EditorGUILayout.VerticalScope(EditorStyles.helpBox))
-                {
-                    GUILayout.Label("d4rkAvatarOptimizer  ·  by d4rkpl4y3r", EditorStyles.boldLabel);
-                    if (optimizerType == null) InstallHelp();
-                    else
+                    scroll = view.scrollPosition;
+                    if (publishing) EditorGUI.ProgressBar(Row(20), fraction, status);
+                    else if (!string.IsNullOrEmpty(status)) Note(status);
+                    using (new EditorGUI.DisabledScope(publishing || testing))
                     {
-                        if (optimizers.Length > 1)
-                            EditorGUILayout.HelpBox("Multiple optimizers found. Review before building.", MessageType.Warning);
-                        foreach (var component in optimizers)
-                            if (component && GUILayout.Button("Inspect settings on " + component.name))
-                                Locate(component.gameObject);
-                        if (optimizers.Length == 0)
-                        {
-                            using (new EditorGUI.DisabledScope(testing || EditorApplication.isPlayingOrWillChangePlaymode))
-                                if (GUILayout.Button("Add optimizer to avatar")) Attach();
-                        }
-                        EditorGUILayout.LabelField("Review Apply On Upload in the component Inspector before publishing.", EditorStyles.wordWrappedLabel);
+                        DrawPage();
+                        GUILayout.Space(6);
+                        Fill(Row(1),Surface,0);
+                        var links = Row(28);
+                        var left = new Rect(links.x,links.y,links.width/2,28);
+                        var right = new Rect(left.xMax,links.y,left.width,28);
+                        Caption(left,"VRChat SDK",Muted,11,true);
+                        Caption(right,"Creator Tools",Muted,11,true,TextAnchor.MiddleRight);
+                        if (GUI.Button(left,GUIContent.none,GUIStyle.none)) OpenSdk();
+                        if (GUI.Button(right,GUIContent.none,GUIStyle.none)) MidnightTools.Open();
                     }
                 }
-                if (page == 2) return;
-                if (GUILayout.Button("Scan avatar including inactive objects", GUILayout.Height(28))) Scan();
-                if (report.Length > 0) EditorGUILayout.HelpBox(report, MessageType.Info);
-                foreach (var issue in issues)
-                    if (issue.obj && GUILayout.Button(issue.label + "  /  " + issue.obj.name)) Locate(issue.obj);
-
-                using (new EditorGUI.DisabledScope(testing || EditorApplication.isPlayingOrWillChangePlaymode ||
-                    !avatar.activeInHierarchy || Application.platform != RuntimePlatform.WindowsEditor ||
-                    EditorUserBuildSettings.activeBuildTarget != BuildTarget.StandaloneWindows64))
-                    if (GUILayout.Button(testing ? "Testing…" : "Build & Test locally (Windows PC)")) TestAvatar();
-                EditorGUILayout.LabelField("Local testing requires Windows. Open Publish to review the active platform and upload through the SDK.", EditorStyles.wordWrappedLabel);
             }
+            finally { GUI.color = old; GUI.contentColor = oldContent; GUI.backgroundColor = oldBackground; }
+        }
+
+        void DrawPage()
+        {
+            if (avatarType == null)
+            {
+                Note("Install VRChat SDK – Avatars for avatar tools. For worlds, use the SDK panel below.");
+                return;
+            }
+            SourceRow();
+            if (lastUpload.Length > 0) Note("Last upload   " + lastUpload);
+            if (!avatar || Root(avatar) != avatar)
+            {
+                Note("Choose a scene avatar above or drag an avatar from the Hierarchy.");
+                if (page == 2 && optimizerType == null) InstallHelp();
+                return;
+            }
+            if (page == 0) { PublishPage(); return; }
+            if (page == 2)
+            {
+                Caption(Row(26),"d4rkAvatarOptimizer",Paper,15,true);
+                Note("By d4rkpl4y3r");
+                if (optimizerType == null) InstallHelp();
+                else
+                {
+                    if (optimizers.Length > 1) Note("Multiple optimizers found. Review before building.");
+                    foreach (var component in optimizers)
+                        if (component && ActionRow("Inspect " + component.name)) Locate(component.gameObject);
+                    if (optimizers.Length == 0)
+                    {
+                        using (new EditorGUI.DisabledScope(EditorApplication.isPlayingOrWillChangePlaymode))
+                            if (ActionRow("Add optimizer to avatar",true)) Attach();
+                    }
+                    Note("Review Apply On Upload in the Inspector before publishing.");
+                }
+                return;
+            }
+            if (ActionRow("Scan avatar",true)) Scan();
+            Note(report.Length > 0 ? report : "Includes inactive objects, meshes, materials, PhysBones and contacts.");
+            foreach (var issue in issues)
+                if (issue.obj && ActionRow(issue.label + "  /  " + issue.obj.name)) Locate(issue.obj);
+            using (new EditorGUI.DisabledScope(EditorApplication.isPlayingOrWillChangePlaymode ||
+                !avatar.activeInHierarchy || Application.platform != RuntimePlatform.WindowsEditor ||
+                EditorUserBuildSettings.activeBuildTarget != BuildTarget.StandaloneWindows64))
+                if (ActionRow(testing ? "Testing…" : "Build & Test locally")) TestAvatar();
+            Note("Local testing requires Windows with the Windows x64 target.");
         }
 
         void InstallHelp()
         {
-            EditorGUILayout.HelpBox("Optional component unavailable. Add the repository in VCC or ALCOM, then install d4rkAvatarOptimizer in this project. Check Console if already installed.", MessageType.Info);
-            if (GUILayout.Button("Copy d4rk repository URL"))
+            Note("Add the repository in VCC or ALCOM, then install d4rkAvatarOptimizer in this project.");
+            if (ActionRow("Copy d4rk repository URL",true))
             {
                 EditorGUIUtility.systemCopyBuffer = Repo;
                 status = "Copied " + Repo;
             }
-            if (GUILayout.Button("Optimizer documentation"))
+            if (ActionRow("Optimizer documentation"))
                 Application.OpenURL("https://github.com/d4rkc0d3r/d4rkAvatarOptimizer");
         }
 

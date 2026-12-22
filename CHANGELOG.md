@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.6.1 — Raven dock redesign
+
+- Load the banner directly from the packaged JPEG with an imported texture fallback. Keep the name and creator credit as live text.
+- Added an opaque workspace, compact tab bar, styled controls, a thumbnail beside the form, and collapsible content warnings. Drag a scene avatar onto its name or use the picker. The upload confirmation and ownership checks are unchanged.
+
 ## 0.6.0 — Raven Publisher
 
 - Added a moonlit banner with creator credit, avatar picker, thumbnail preview, publishing review, SDK upload progress when available, and separate Checks and Optimizer tabs.
