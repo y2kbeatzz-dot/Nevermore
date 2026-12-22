@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.8.1 — On-demand builder
+
+- Start the SDK panel for builds and release Raven-created panels after the operation.
+- Keep file progress separate from overall progress, check the remote record after failures and classify relevant transfer errors locally.
+- Provide a separate build and confirmed transfer path for linked avatars, including pending records. Check ownership, target, file integrity, size and available platform revision.
+
 ## 0.8.0 — Standalone Raven SDK
 
 - Separate editor-only Raven ZIP and VPM entry, plus integrated Nevermore build.

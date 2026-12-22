@@ -65,6 +65,9 @@ namespace Nevermore
             return null;
         }
 
+        internal static EditorWindow CurrentPanel() => panel == null ? null :
+            Resources.FindObjectsOfTypeAll(panel).OfType<EditorWindow>().FirstOrDefault(w => w);
+
         internal static bool OpenPanel()
         {
             if (panel != null)
@@ -92,7 +95,7 @@ namespace Nevermore
         }
 
         internal static object Builder(bool world = false) => TryBuilder(world) ??
-            throw new InvalidOperationException("Connect VRChat and open the SDK Builder tab, then retry.");
+            throw new InvalidOperationException("Builder unavailable. Reconnect VRChat and retry.");
 
         public static Connection GetConnection() => ConnectionFor(WorldsOnly);
 
@@ -108,8 +111,8 @@ namespace Nevermore
             {
                 try { id = RavenPublisher.Account(out name); }
                 catch (InvalidOperationException e) { return new Connection(State.SignedOut, e.Message); }
-                if (TryBuilder(world) == null)
-                    return new Connection(State.PanelClosed, "Signed in. Open the SDK Builder tab and keep it open.", name, id);
+                if (!CurrentPanel() || TryBuilder(world) == null)
+                    return new Connection(State.PanelClosed, "Signed in. Raven starts the builder on demand.", name, id);
                 if (!world && RavenPublisher.UploadMethod(api) == null)
                     return new Connection(State.Incompatible, "This SDK has no compatible avatar upload method. Update the Avatars package.", name, id);
                 return new Connection(State.Ready, world ? "World builder connected" : "Avatar builder connected", name, id);

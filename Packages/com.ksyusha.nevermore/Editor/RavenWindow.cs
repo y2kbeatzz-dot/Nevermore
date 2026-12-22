@@ -55,6 +55,7 @@ namespace Nevermore
             EditorApplication.update -= Poll;
             EditorApplication.delayCall -= FirstProbe;
             connecting = false;
+            if (!publishing && !testing) ReleasePanel();
             ClearImage();
             if (bannerOwned && banner) DestroyImmediate(banner);
             banner = null;
@@ -499,13 +500,16 @@ namespace Nevermore
             else
             {
                 Note(id);
-                using (new EditorGUI.DisabledScope(!session.Ready || checkingRecord))
+                using (new EditorGUI.DisabledScope(!Connected || checkingRecord))
                     if (ActionRow(checkingRecord ? "Checking…" : "Check upload status")) InspectRecord(id);
                 if (resume)
                 {
                     Note(preview ? "Draft thumbnail ready. The reserved ID will be reused." : "Select a thumbnail to finish the reserved avatar.");
                     if (ActionRow(preview ? "Change thumbnail" : "Choose thumbnail")) ChooseImage();
                 }
+                using (new EditorGUI.DisabledScope(!Connected || checkingRecord || reason.Length > 0))
+                    if (ActionRow("Prepare separate upload")) PrepareTransfer();
+                Note("If normal upload failed, build a verified file first. Sending it requires another confirmation.");
                 if (ActionRow("Copy blueprint ID")) EditorGUIUtility.systemCopyBuffer = id;
                 if (!resume) Note("Existing visibility, tags and thumbnail will be kept. Review them in the SDK first.");
             }
@@ -514,15 +518,15 @@ namespace Nevermore
             if (failedTarget && failedTarget == avatar && id == failedId && failedOwner == session.AccountId &&
                 platform == failedPlatform && System.IO.File.Exists(failedBundle))
             {
-                Note("Check Content Manager before resending the previous build. This skips rebuilding.");
-                using (new EditorGUI.DisabledScope(!session.Ready || !rights || checkingRecord || (failedFirst && !preview)))
-                    if (ActionRow("Review and retry previous file")) RetryFile();
+                Note(prepared ? "Verified build ready. Later scene edits are excluded." : "Check Content Manager before resending the previous build. This skips rebuilding.");
+                using (new EditorGUI.DisabledScope(!Connected || !rights || checkingRecord || (failedFirst && !preview)))
+                    if (ActionRow(prepared ? "Review and send verified file" : "Review and retry previous file",true)) RetryFile();
             }
             if (reason.Length > 0) Note(reason);
             else if (create && (!preview || string.IsNullOrWhiteSpace(titleText)))
                 Note(!preview && string.IsNullOrWhiteSpace(titleText) ? "Add a name and thumbnail." :
                     !preview ? "Choose a thumbnail to continue." : "Enter an avatar name.");
-            using (new EditorGUI.DisabledScope(!rights || checkingRecord || (resume && !preview) || !session.Ready || reason.Length > 0 ||
+            using (new EditorGUI.DisabledScope(!rights || checkingRecord || (resume && !preview) || !Connected || reason.Length > 0 ||
                 EditorApplication.isPlayingOrWillChangePlaymode || EditorApplication.isCompiling ||
                 (create && (!preview || string.IsNullOrWhiteSpace(titleText)))))
             {
@@ -539,7 +543,7 @@ namespace Nevermore
                     };
                 }
             }
-            if (session.Ready) Note("Review the destination before confirming. Keep the SDK panel open.");
+            if (Connected) Note("Raven starts the builder automatically. Confirm the destination before publishing.");
         }
 
         async void Upload()
@@ -552,8 +556,10 @@ namespace Nevermore
             var id = draftId;
             var creating = string.IsNullOrEmpty(id);
             string path = null, sdkError = "", stage = "Account and blueprint";
-            string builtPath = null, transferOwner = null, transferStep = "";
+            string builtPath = null, transferOwner = null, transferStep = "", priorRevision = "";
+            transferHint = "";
             failedTarget = null;
+            prepared = false;
             failureDetail = "";
             bool resume = false;
             publishing = true;
@@ -564,6 +570,9 @@ namespace Nevermore
             {
                 var reason = RavenSDK.CheckTarget(target);
                 if (reason.Length != 0) throw new InvalidOperationException(reason);
+                await AcquireBuilder(false);
+                if (!this || !target || avatar != target || platform != EditorUserBuildSettings.activeBuildTarget)
+                    throw new Exception("Target changed while connecting.");
                 var current = RavenSDK.GetConnection();
                 if (!current.Ready || current.AccountId != session.AccountId) throw new Exception("Reconnect VRChat and review again.");
                 var account = RavenPublisher.Account(out var display);
@@ -579,6 +588,7 @@ namespace Nevermore
                 else
                 {
                     data = await RavenPublisher.Existing(id, account, System.Threading.CancellationToken.None);
+                    priorRevision = PlatformRevision(data,platform);
                     resume = RavenPublisher.Pending(data);
                     if (resume && (pendingId != id || pendingOwner != account || !preview))
                     {
@@ -617,11 +627,13 @@ namespace Nevermore
                 stage = "SDK validation and build";
                 status = stage + "…";
                 Repaint();
+                Application.logMessageReceived += ObserveTransport;
                 await RavenPublisher.Send(target, data, path, System.Threading.CancellationToken.None, (sender, update) =>
                 {
                     stage = "File transfer";
                     fraction = Mathf.Clamp01(update.Item2 > 1 ? update.Item2 / 100f : update.Item2);
-                    status = transferStep = Clean(update.Item1 ?? "Uploading…");
+                    transferStep = Clean(update.Item1 ?? "Uploading…");
+                    status = transferStep.Contains("%") ? transferStep : transferStep + " · " + fraction.ToString("P0");
                     if (this) Repaint();
                 }, (sender, messageText) =>
                 {
@@ -635,12 +647,23 @@ namespace Nevermore
             }
             catch (Exception e)
             {
-                if (stage == "File transfer") RememberTransfer(target,transferOwner,builtPath,platform,creating || resume);
-                failureDetail = Explain(e, sdkError, stage + (transferStep.Length > 0 ? " · " + transferStep + " · " + fraction.ToString("P0") : ""));
-                status = "Upload not confirmed. " + failureDetail + "\nCheck upload status or VRChat Content Manager before retrying. Keep the blueprint ID.";
+                Application.logMessageReceived -= ObserveTransport;
+                string outcome = "";
+                if (stage == "File transfer" || e.GetBaseException().Message.IndexOf("failed to upload file",StringComparison.OrdinalIgnoreCase) >= 0)
+                {
+                    stage = "File transfer";
+                    RememberTransfer(target,transferOwner,builtPath,platform,creating || resume);
+                    outcome = await VerifyTransfer(target,transferOwner,id,platform,priorRevision,creating || resume);
+                }
+                failureDetail = Explain(e, sdkError, stage + (transferStep.Length > 0 ? " · " + transferStep : ""));
+                if (transferHint.Length == 0) transferHint = Classify(failureDetail);
+                failureDetail += (transferHint.Length == 0 ? "" : "\n" + transferHint) + (outcome.Length == 0 ? "" : "\n" + outcome);
+                status = "Upload not confirmed. " + failureDetail;
             }
             finally
             {
+                Application.logMessageReceived -= ObserveTransport;
+                ReleasePanel();
                 if (path != null)
                 {
                     try { System.IO.File.Delete(path); }
@@ -653,6 +676,8 @@ namespace Nevermore
 
         void OpenSdk()
         {
+            ++panelEpoch;
+            ownedPanel = null;
             if (!RavenSDK.OpenPanel())
                 status = "Open the control panel from VRChat SDK or check the SDK installation.";
         }
@@ -673,7 +698,7 @@ namespace Nevermore
                 using (new EditorGUILayout.VerticalScope(new GUIStyle { padding = new RectOffset(14,14,1,12) }))
                 {
                     scroll = view.scrollPosition;
-                    if (publishing) EditorGUI.ProgressBar(Row(20), fraction, status);
+                    if (publishing) { Note(status); EditorGUI.ProgressBar(Row(15), fraction, "Overall"); }
                     else if (!string.IsNullOrEmpty(status)) Note(status);
                     using (new EditorGUI.DisabledScope(publishing || testing || busy))
                     {
@@ -703,7 +728,7 @@ namespace Nevermore
         {
             ConnectionBar();
             if (failureDetail.Length > 0 && ActionRow("Copy last upload error"))
-                EditorGUIUtility.systemCopyBuffer = "Raven 0.8.0 · Unity " + Application.unityVersion + "\n" + failureDetail;
+                EditorGUIUtility.systemCopyBuffer = "Raven 0.8.1 · Unity " + Application.unityVersion + "\n" + failureDetail;
             if (page == 3) { WorldPage(); return; }
             if (page == 4) { ContentPage(); return; }
             if (avatarType == null) { Note("Open an Avatars project to use this tab."); return; }
@@ -739,11 +764,11 @@ namespace Nevermore
             Note(report.Length > 0 ? report : "Includes inactive objects, meshes, materials, PhysBones and contacts.");
             foreach (var issue in issues)
                 if (issue.obj && ActionRow(issue.label + "  /  " + issue.obj.name)) Locate(issue.obj);
-            using (new EditorGUI.DisabledScope(!session.Ready || EditorApplication.isPlayingOrWillChangePlaymode ||
+            using (new EditorGUI.DisabledScope(!Connected || EditorApplication.isPlayingOrWillChangePlaymode ||
                 !avatar.activeInHierarchy))
                 if (ActionRow("Build linked avatar without upload")) RunBuild(false);
             if (System.IO.File.Exists(bundlePath) && ActionRow("Show local bundle")) EditorUtility.RevealInFinder(bundlePath);
-            using (new EditorGUI.DisabledScope(!session.Ready || EditorApplication.isPlayingOrWillChangePlaymode ||
+            using (new EditorGUI.DisabledScope(!Connected || EditorApplication.isPlayingOrWillChangePlaymode ||
                 !avatar.activeInHierarchy || Application.platform != RuntimePlatform.WindowsEditor ||
                 EditorUserBuildSettings.activeBuildTarget != BuildTarget.StandaloneWindows64))
                 if (ActionRow(testing ? "Testing…" : "Build & Test locally")) RunBuild(true);
@@ -827,16 +852,17 @@ namespace Nevermore
 
         internal void BeginConnect()
         {
-            if (publishing || testing) return;
+            if (publishing || testing || connecting || busy) return;
             Probe();
-            if (session.Ready) { Focus(); return; }
+            if (Connected) { Focus(); return; }
             status = "";
             connecting = true;
             deadline = EditorApplication.timeSinceStartup + 180;
             EditorApplication.delayCall += () =>
             {
                 if (!this || !connecting) return;
-                if (!RavenSDK.OpenPanel())
+                if (RavenSDK.CurrentPanel()) RavenSDK.CurrentPanel().Focus();
+                if (!RequestPanel())
                 {
                     connecting = false;
                     status = "Could not open VRChat SDK. Check the installed Avatars package.";
@@ -864,6 +890,7 @@ namespace Nevermore
             if (session.Ready)
             {
                 connecting = false;
+                ReleasePanel();
                 status = "";
                 Focus();
                 Repaint();
@@ -871,7 +898,8 @@ namespace Nevermore
             else if (EditorApplication.timeSinceStartup >= deadline)
             {
                 connecting = false;
-                status = "Still disconnected. Complete sign-in and open Builder in the VRChat SDK panel.";
+                ReleasePanel();
+                status = "Sign-in timed out. Choose Connect to continue.";
                 Repaint();
             }
         }
@@ -880,24 +908,24 @@ namespace Nevermore
         {
             var r = Row(39);
             Fill(r, Surface, 8);
-            var color = session.Ready ? new Color(.5f,.91f,.72f) : new Color(1,.72f,.43f);
+            var color = Connected ? new Color(.5f,.91f,.72f) : new Color(1,.72f,.43f);
             Fill(new Rect(r.x+10,r.center.y-4,8,8),color,4);
             var line = new Rect(r.x+26,r.y+3,r.width-132,17);
             Caption(line,string.IsNullOrEmpty(session.DisplayName) ? "VRChat" : session.DisplayName,Paper,12,true);
             line.y += 15;
-            Caption(line,session.Ready ? "Builder ready" : connecting ? "Waiting for VRChat" :
+            Caption(line,Connected ? session.Ready ? "Builder ready" : "Ready on demand" : connecting ? "Waiting for VRChat" :
                 session.Status == RavenSDK.State.SignedOut ? "Signed out" :
-                session.Status == RavenSDK.State.PanelClosed ? "Builder disconnected" : "Setup needed",color,10);
-            string action = session.Ready ? "SDK panel" : connecting ? "Stop waiting" :
+                session.Status == RavenSDK.State.PanelClosed ? "Builder starting" : "Setup needed",color,10);
+            string action = Connected ? "SDK panel" : connecting ? "Stop waiting" :
                 session.Status == RavenSDK.State.Missing ? "Setup guide" : "Connect";
             if (Press(new Rect(r.xMax-98,r.y+6,92,27),action))
             {
-                if (session.Ready) OpenSdk();
-                else if (connecting) connecting = false;
+                if (Connected) OpenSdk();
+                else if (connecting) { connecting = false; ReleasePanel(); }
                 else if (session.Status == RavenSDK.State.Missing) Application.OpenURL("https://creators.vrchat.com/sdk/");
                 else BeginConnect();
             }
-            if (!session.Ready)
+            if (!Connected)
                 Note(connecting ? "Finish sign-in and two-factor verification in VRChat. Raven returns when the builder is ready." : session.Detail);
         }
 
@@ -912,7 +940,9 @@ namespace Nevermore
             {
                 var reason = RavenSDK.CheckTarget(target);
                 if (reason.Length != 0) throw new InvalidOperationException(reason);
-                if (!RavenSDK.GetConnection().Ready) throw new InvalidOperationException("Connect VRChat first.");
+                await AcquireBuilder(false);
+                if (!this || !target || target != avatar || platform != EditorUserBuildSettings.activeBuildTarget)
+                    throw new InvalidOperationException("Target changed while connecting.");
                 var blueprint = RavenPublisher.Blueprint(target);
                 if (!test)
                 {
@@ -940,7 +970,7 @@ namespace Nevermore
                 }
             }
             catch (Exception ex) { status = "Build failed · " + ex.GetBaseException().Message; }
-            finally { testing = false; if (this) Repaint(); }
+            finally { ReleasePanel(); testing = false; if (this) Repaint(); }
         }
 
     }

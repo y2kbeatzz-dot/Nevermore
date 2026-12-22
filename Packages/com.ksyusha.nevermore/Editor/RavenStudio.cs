@@ -12,6 +12,79 @@ namespace Nevermore
 {
     internal sealed partial class RavenWindow
     {
+        // Separate transfers must pass the SDK's compressed and uncompressed size checks.
+        static void CheckBundle(string path)
+        {
+            if (string.IsNullOrEmpty(path) || !File.Exists(path) || new FileInfo(path).Length == 0)
+                throw new InvalidOperationException("No usable local bundle was returned.");
+            var helpers = RavenPublisher.Find("VRC.SDKBase.Editor.Validation.ValidationEditorHelpers");
+            if (helpers == null)
+                throw new InvalidOperationException("SDK size checks unavailable. Use the normal upload button.");
+            bool mobile = EditorUserBuildSettings.activeBuildTarget == BuildTarget.Android ||
+                EditorUserBuildSettings.activeBuildTarget == BuildTarget.iOS;
+            foreach (var key in new[]{"CheckIfAssetBundleFileTooLarge","CheckIfUncompressedAssetBundleFileTooLarge"})
+            {
+                var method = helpers.GetMethods(System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Static)
+                    .FirstOrDefault(m => m.Name == key && m.ReturnType == typeof(bool) &&
+                        m.GetParameters().Any(p => p.ParameterType.IsEnum && p.ParameterType.Name == "ContentType") &&
+                        m.GetParameters().All(p => p.ParameterType.IsEnum || p.ParameterType == typeof(string) ||
+                            p.IsOut || p.ParameterType == typeof(bool) || p.IsOptional));
+                if (method == null) throw new InvalidOperationException("SDK size checks unavailable. Use normal upload.");
+                var args = method.GetParameters().Select(p => p.ParameterType.IsEnum ? Enum.Parse(p.ParameterType,"Avatar") :
+                    p.ParameterType == typeof(string) ? path : p.ParameterType == typeof(bool) ? (object)mobile :
+                    p.IsOut ? null : Type.Missing).ToArray();
+                if ((bool)method.Invoke(null,args))
+                    throw new InvalidOperationException("SDK size limit exceeded. Reduce the avatar before publishing.");
+            }
+        }
+
+        bool prepared;
+        string preparedRevision;
+        async void PrepareTransfer()
+        {
+            if (testing || publishing || busy || checkingRecord || !avatar) return;
+            var target = avatar;
+            var platform = EditorUserBuildSettings.activeBuildTarget;
+            testing = true;
+            failedTarget = null;
+            prepared = false;
+            try
+            {
+                string id = RavenPublisher.Blueprint(target);
+                if (id.Length == 0) throw new InvalidOperationException("A linked avatar is required.");
+                status = "Preparing local build. No upload yet.";
+                await AcquireBuilder(false);
+                var owner = RavenPublisher.Account(out _);
+                var data = await RavenPublisher.Existing(id,owner,CancellationToken.None);
+                if (!this || !target || target != avatar || platform != EditorUserBuildSettings.activeBuildTarget ||
+                    RavenPublisher.Blueprint(target) != id || owner != RavenPublisher.Account(out _))
+                    throw new InvalidOperationException("Account or target changed.");
+                var first = RavenPublisher.Pending(data);
+                if (first)
+                {
+                    pendingId = id;
+                    pendingOwner = owner;
+                    if (!preview) throw new InvalidOperationException("Choose a thumbnail to finish the pending upload, then prepare again.");
+                }
+                var file = await RavenSDK.Build(target,false,(sender, step) =>
+                {
+                    status = Clean(step);
+                    if (this) Repaint();
+                });
+                if (!this || !target || target != avatar || platform != EditorUserBuildSettings.activeBuildTarget ||
+                    RavenPublisher.Blueprint(target) != id || owner != RavenPublisher.Account(out _))
+                    throw new InvalidOperationException("Account or target changed during build.");
+                CheckBundle(file);
+                RememberTransfer(target,owner,file,platform,first);
+                if (!failedTarget) throw new InvalidOperationException("Could not verify local file.");
+                preparedRevision = PlatformRevision(data,platform);
+                prepared = true;
+                rights = false;
+                status = $"Verified {new FileInfo(file).Length/1048576d:F2} MiB for {platform}. Review the built file below. Nothing uploaded yet.";
+            }
+            catch (Exception ex) { status = "Preparation stopped. " + Clean(ex.GetBaseException().Message); }
+            finally { ReleasePanel(); testing = false; if (this) Repaint(); }
+        }
         GameObject failedTarget;
         string failedBundle, failedOwner, failedId, failedDigest;
         bool failedFirst;
@@ -46,23 +119,30 @@ namespace Nevermore
             publishing = true;
             rights = false;
             fraction = 0;
-            string path = null;
+            string path = null, previous = "";
+            bool sent = false;
+            transferHint = "";
             try
             {
                 status = "Verifying the previous build…";
                 if (RavenPublisher.Account(out var display) != failedOwner) throw new Exception("Account changed.");
                 var data = await RavenPublisher.Existing(failedId,failedOwner,CancellationToken.None);
+                previous = PlatformRevision(data,failedPlatform);
+                if (prepared && preparedRevision.Length > 0 && previous != preparedRevision)
+                    throw new Exception("Remote revision changed. Prepare the file again.");
                 if (failedFirst != RavenPublisher.Pending(data))
                     throw new Exception("Record status changed. Check Content Manager before another upload.");
                 if (!this || !avatar || failedTarget != avatar || failedPlatform != EditorUserBuildSettings.activeBuildTarget ||
                     failedId != RavenPublisher.Blueprint(avatar) || failedOwner != RavenPublisher.Account(out _) ||
                     !File.Exists(failedBundle) || Digest(failedBundle) != failedDigest || RavenSDK.CheckTarget(avatar).Length != 0)
                     throw new Exception("Build, account or scene changed. Review and rebuild.");
-                if (!EditorUtility.DisplayDialog("Retry verified bundle?", display + " · " + failedPlatform + "\n" +
+                if (!EditorUtility.DisplayDialog(prepared ? "Send verified file?" : "Retry verified bundle?", display + " · " + failedPlatform + "\n" +
                     RavenPublisher.Summary(data) + "\n" + failedId + "\nThis sends the previous build. Later scene edits are excluded. Confirm you checked Content Manager first.",
-                    "Retry transfer","Cancel")) { status = "Retry canceled."; return; }
+                    prepared ? "Send build" : "Retry transfer","Cancel")) { status = "Retry canceled."; return; }
                 if (failedFirst) path = StageThumbnail(preview);
-                status = "Retrying file transfer…";
+                status = "Sending verified file…";
+                Application.logMessageReceived += ObserveTransport;
+                sent = true;
                 await RavenPublisher.Update("UpdateAvatarBundle",failedId,data,failedBundle,path);
                 failedTarget = null;
                 pendingId = null;
@@ -71,12 +151,19 @@ namespace Nevermore
             }
             catch (Exception ex)
             {
-                failureDetail = Explain(ex,"","Retry");
-                status = "Retry not confirmed. " + failureDetail;
+                Application.logMessageReceived -= ObserveTransport;
+                failureDetail = Explain(ex,transferHint,"Separate transfer");
+                if (sent)
+                {
+                    var outcome = await VerifyTransfer(failedTarget,failedOwner,failedId,failedPlatform,previous,failedFirst);
+                    failureDetail += "\n" + outcome;
+                }
+                status = "Transfer not confirmed. " + failureDetail;
             }
             finally
             {
-                if (path != null) { try { File.Delete(path); } catch (IOException) { Debug.LogWarning("Could not remove temporary PNG."); } }
+                Application.logMessageReceived -= ObserveTransport;
+                if (path != null) { try { File.Delete(path); } catch (Exception) { Debug.LogWarning("Could not remove temporary PNG."); } }
                 publishing = false;
                 if (this) Repaint();
             }
@@ -138,7 +225,7 @@ namespace Nevermore
                 if (id.Length > 0)
                 {
                     if (ActionRow("Copy " + id)) EditorGUIUtility.systemCopyBuffer = id;
-                    if (!world && session.Ready && ActionRow("Edit name and description")) ReadListing(go,id);
+                    if (!world && Connected && ActionRow("Edit name and description")) ReadListing(go,id);
                 }
                 GUILayout.Space(6);
             }
@@ -149,7 +236,7 @@ namespace Nevermore
                 editName = Entry(Row(29),editName,"listing-name",false);
                 GUILayout.Space(5);
                 editDescription = Entry(Row(64),editDescription,"listing-description",true);
-                using (new EditorGUI.DisabledScope(!session.Ready || string.IsNullOrWhiteSpace(editName) ||
+                using (new EditorGUI.DisabledScope(!Connected || string.IsNullOrWhiteSpace(editName) ||
                     (recordName == editName.Trim() && recordDescription == editDescription)))
                     if (ActionRow("Review listing changes",true)) SaveListing();
                 if (ActionRow("Close editor")) recordTarget = null;
@@ -236,7 +323,7 @@ namespace Nevermore
                     "\n" + (scene.isDirty ? "Save scene changes before building." : "Scene saved.");
             }
             if (!string.IsNullOrEmpty(worldReport)) Note(worldReport);
-            using (new EditorGUI.DisabledScope(!session.Ready || EditorApplication.isPlayingOrWillChangePlaymode || EditorApplication.isCompiling))
+            using (new EditorGUI.DisabledScope(!Connected || EditorApplication.isPlayingOrWillChangePlaymode || EditorApplication.isCompiling))
             {
                 if (ActionRow("Build local world bundle")) BuildWorld(false);
                 using (new EditorGUI.DisabledScope(Application.platform != RuntimePlatform.WindowsEditor ||
@@ -257,6 +344,10 @@ namespace Nevermore
             worldBundle = null;
             try
             {
+                var platform = EditorUserBuildSettings.activeBuildTarget;
+                await AcquireBuilder(true);
+                if (!this || SceneManager.GetActiveScene() != scene || scene.isDirty || SceneManager.sceneCount != 1 ||
+                    platform != EditorUserBuildSettings.activeBuildTarget) throw new Exception("Scene or platform changed. Review again.");
                 var builder = RavenSDK.Builder(true);
                 var api = RavenSDK.worldApi;
                 var method = new[] {api}.Concat(api.GetInterfaces()).SelectMany(t => t.GetMethods())
@@ -274,7 +365,7 @@ namespace Nevermore
                     : "World build finished. Check the SDK panel for details.";
             }
             catch (Exception ex) { status = "World build failed · " + Clean(ex.GetBaseException().Message); }
-            finally { testing = false; if (this) Repaint(); }
+            finally { ReleasePanel(); testing = false; if (this) Repaint(); }
         }
     }
 }

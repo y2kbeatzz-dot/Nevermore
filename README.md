@@ -4,6 +4,12 @@ Free, original Gothic / emo customization for actual Unity Editor workspaces. Cr
 
 [Website](https://y2kbeatzz-dot.github.io/Nevermore/) · [Interactive panel preview](https://y2kbeatzz-dot.github.io/Nevermore/#preview) · [Try Winter Eclipse](https://y2kbeatzz-dot.github.io/Nevermore/?theme=winter#preview) · [Releases](https://github.com/y2kbeatzz-dot/Nevermore/releases)
 
+## 0.8.1 — On-demand builder
+
+When the account is signed in, **Ready on demand** means Raven can start the VRChat builder as needed. A temporary panel can appear during sign-in, builds and publishing. Raven closes panels it opens for these actions and leaves existing panels alone. The official VRChat packages must remain installed.
+
+After an upload error, check the platform in Content Manager and keep the blueprint ID. **Publish → Check upload status** verifies the linked record. For a pending record, choose the thumbnail again if prompted. Use **Prepare separate upload** to build locally and run the SDK size checks. Review your rights and choose **Review and send verified file** only if the intended platform build is missing. Rebuild after scene changes. Both paths depend on VRChat’s transfer service and SDK support. No automatic retries.
+
 ## 0.8.0 — Standalone Raven SDK
 
 **Made by Ksyusha (Ксюша)**
@@ -22,7 +28,7 @@ Raven works independently of Nevermore in Unity 2022.3. Use a VRChat Avatars or 
 
 **Nevermore SDK · Raven · Made by Ksyusha (Ксюша)**
 
-Open **Raven SDK → Avatar Studio** or **Nevermore → SDK — Raven**. Click **Connect**. Complete sign-in and two-factor verification in the official VRChat SDK panel if prompted. Keep the panel open. Raven checks for both a session and an available avatar builder and returns to the studio when ready. It does not store credentials. Select a scene avatar and check Unity’s active build target. **Checks** scans the source hierarchy. **Optimizer** manages optional d4rkAvatarOptimizer setup.
+Open **Raven SDK → Avatar Studio** or **Nevermore → SDK — Raven**. Click **Connect**. Complete sign-in and two-factor verification in the official VRChat SDK panel if prompted. Raven checks for both a session and an available avatar builder and returns to the studio when ready. It does not store credentials. Select a scene avatar and check Unity’s active build target. **Checks** scans the source hierarchy. **Optimizer** manages optional d4rkAvatarOptimizer setup.
 
 - **Publish a new avatar** with a name, description, PNG or JPEG thumbnail and applicable warnings. First uploads are private.
 - **Update a linked avatar** after verifying ownership. Raven passes the current listing data and blueprint to the SDK. Review existing warnings and edit metadata in the official SDK before updating. Updating a public avatar retains public visibility.
