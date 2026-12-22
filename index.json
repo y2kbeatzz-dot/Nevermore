@@ -6,6 +6,21 @@
   "packages": {
     "com.ksyusha.nevermore": {
       "versions": {
+        "0.8.0": {
+          "name": "com.ksyusha.nevermore",
+          "displayName": "Nevermore \u2014 Gothic Editor",
+          "version": "0.8.0",
+          "unity": "2022.3",
+          "description": "Gothic Unity Editor customization with one-click panel wallpaper assignment, image previews, individual panel palettes, auto-cut workspace wallpapers, readable Project labels, customizable panel and object icons, particles, native .nevermore themes and compatibility imports.",
+          "author": {
+            "name": "Ksyusha (\u041a\u0441\u044e\u0448\u0430)",
+            "url": "https://github.com/y2kbeatzz-dot"
+          },
+          "url": "https://github.com/y2kbeatzz-dot/Nevermore/releases/download/v0.8.0/com.ksyusha.nevermore-0.8.0.zip",
+          "changelogUrl": "https://github.com/y2kbeatzz-dot/Nevermore/releases",
+          "documentationUrl": "https://github.com/y2kbeatzz-dot/Nevermore",
+          "zipSHA256": "077b80a43083a79c2edbb7e57bfa5c987e78b7e3874a8e1f97a33a4bc1988b10"
+        },
         "0.7.0": {
           "name": "com.ksyusha.nevermore",
           "displayName": "Nevermore \u2014 Gothic Editor",
@@ -365,6 +380,25 @@
           "changelogUrl": "https://github.com/y2kbeatzz-dot/Nevermore/releases",
           "documentationUrl": "https://github.com/y2kbeatzz-dot/Nevermore",
           "zipSHA256": "8604a39d562725e2b8a4e85e5c43d73eddbe66ce098fdbddc50333b8eea5d24d"
+        }
+      }
+    },
+    "com.ksyusha.raven": {
+      "versions": {
+        "0.8.0": {
+          "name": "com.ksyusha.raven",
+          "displayName": "Raven SDK",
+          "version": "0.8.0",
+          "unity": "2022.3",
+          "author": {
+            "name": "Ksyusha (\u041a\u0441\u044e\u0448\u0430)",
+            "url": "https://github.com/y2kbeatzz-dot"
+          },
+          "description": "Standalone Raven creator tools. Install the matching VRChat SDK for uploads.",
+          "url": "https://github.com/y2kbeatzz-dot/Nevermore/releases/download/v0.8.0/com.ksyusha.raven-0.8.0.zip",
+          "documentationUrl": "https://github.com/y2kbeatzz-dot/Nevermore",
+          "changelogUrl": "https://github.com/y2kbeatzz-dot/Nevermore/releases",
+          "zipSHA256": "738950f372def69c81ab628cce048b6a1c3671b8f3e9ae97c8770fd74ae0087d"
         }
       }
     }
