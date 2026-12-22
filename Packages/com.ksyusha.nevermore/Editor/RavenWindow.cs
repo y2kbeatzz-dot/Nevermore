@@ -28,7 +28,7 @@ namespace Nevermore
         {
             var window = GetWindow<RavenWindow>("Nevermore SDK");
             window.minSize = new Vector2(345, 325);
-            window.Pick(Selection.activeGameObject);
+            if (!publishing && !testing && (!window.avatar || window.Root(Selection.activeGameObject))) window.Pick(Selection.activeGameObject);
             window.Show();
         }
 
@@ -44,6 +44,7 @@ namespace Nevermore
 
         void OnDisable()
         {
+            ClearImage();
             Store.Changed -= Repaint;
             Undo.undoRedoPerformed -= Refresh;
             EditorApplication.hierarchyChanged -= Refresh;
@@ -96,19 +97,249 @@ namespace Nevermore
             root.Add(controls);
         }
 
-        void DrawRaven()
+        Texture2D banner, preview;
+        string titleText = "", details = "", imagePath = "", draftId;
+        GameObject draftTarget;
+        int page;
+        bool rights;
+        readonly bool[] warnings = new bool[5];
+        static readonly string[] warningKeys = { "content_adult", "content_gore", "content_horror", "content_sex", "content_violence" };
+        static readonly string[] warningNames = { "Adult language and themes", "Excessive gore", "Extreme horror", "Sexually suggestive", "Graphic violence" };
+        static readonly string[] pages = { "Publish", "Checks", "Optimizer" };
+        static bool publishing;
+        float fraction;
+        Color accent;
+        string lastUpload = "";
+
+        void Header()
         {
             var style = Workspace.For("VRChat SDK");
-            var header = GUILayoutUtility.GetRect(1, 62, GUILayout.ExpandWidth(true));
-            var themed = Store.Data.enabled && style != null && style.enabled;
-            EditorGUI.DrawRect(header, themed ? style.ColorOf(style.header, Color.black) : Color.black);
-            var title = new GUIStyle(EditorStyles.boldLabel) { fontSize = 17 };
-            title.normal.textColor = themed ? style.ColorOf(style.accent, Color.white) : Color.white;
-            GUI.Label(new Rect(14, 7, header.width-18, 25), "Nevermore SDK   /   Raven", title);
-            title.fontSize = 12;
-            title.normal.textColor = themed ? style.ColorOf(style.text, Color.white) : Color.white;
-            GUI.Label(new Rect(14, 32, header.width-18, 22), "Made by Ksyusha (Ксюша)", title);
+            var lavender = new Color(.82f,.69f,1f);
+            accent = Store.Data.enabled && style != null && style.enabled ?
+                Color.Lerp(style.ColorOf(style.accent, lavender), Color.white, .28f) : lavender;
+            if (!banner) banner = AssetDatabase.LoadAssetAtPath<Texture2D>(
+                "Packages/com.ksyusha.nevermore/Editor/RavenBanner.jpg");
+            var rect = GUILayoutUtility.GetRect(1, Mathf.Clamp(position.width / 3f, 98, 180), GUILayout.ExpandWidth(true));
+            EditorGUI.DrawRect(rect, new Color(.065f,.035f,.105f));
+            if (banner) GUI.DrawTexture(rect, banner, ScaleMode.ScaleAndCrop);
+            var ink = new GUIStyle(EditorStyles.boldLabel);
+            var x = rect.x + 15;
+            var y = rect.center.y - 37;
+            ink.fontSize = 12;
+            ink.normal.textColor = new Color(.87f,.76f,1f);
+            GUI.Label(new Rect(x,y,180,17), "NEVERMORE   /   SDK", ink);
+            ink.fontSize = 29;
+            ink.normal.textColor = Color.white;
+            GUI.Label(new Rect(x-1,y+13,170,39), "Raven", ink);
+            ink.fontSize = 11;
+            ink.normal.textColor = new Color(.94f,.89f,1f);
+            GUI.Label(new Rect(x,y+54,205,17), "Made by Ksyusha (Ксюша)", ink);
+            EditorGUI.DrawRect(new Rect(rect.x,rect.yMax-2,rect.width,2), accent);
+        }
 
+        void Tabs()
+        {
+            using (new EditorGUILayout.HorizontalScope())
+            {
+                for (int i = 0; i < pages.Length; i++)
+                {
+                    var r = GUILayoutUtility.GetRect(1, 32, GUILayout.ExpandWidth(true));
+                    EditorGUI.DrawRect(r, i == page ? new Color(.23f,.15f,.32f) : new Color(.095f,.07f,.14f));
+                    if (i == page) EditorGUI.DrawRect(new Rect(r.x,r.yMax-2,r.width,2), accent);
+                    var label = new GUIStyle(EditorStyles.boldLabel) { alignment = TextAnchor.MiddleCenter };
+                    label.normal.textColor = i == page ? accent : Color.white;
+                    if (GUI.Button(r, pages[i], label)) { page = i; scroll = Vector2.zero; GUI.FocusControl(null); }
+                }
+            }
+        }
+
+        void ChooseAvatar()
+        {
+            var list = Resources.FindObjectsOfTypeAll(avatarType).OfType<Component>()
+                .Where(c => c && Root(c.gameObject) == c.gameObject).OrderBy(c => c.name).ToArray();
+            var menu = new GenericMenu();
+            if (list.Length == 0) menu.AddDisabledItem(new GUIContent("No scene avatars"));
+            int i = 0;
+            foreach (var c in list)
+            {
+                var go = c.gameObject;
+                var label = (++i) + "   " + go.name.Replace("/", "∕") + "   ·   " + go.scene.name;
+                menu.AddItem(new GUIContent(label), go == avatar, () => { if (!publishing && !testing) Pick(go); });
+            }
+            menu.ShowAsContext();
+        }
+
+        void ClearImage()
+        {
+            if (preview) DestroyImmediate(preview);
+            preview = null;
+            imagePath = "";
+        }
+
+        void ChooseImage()
+        {
+            var path = EditorUtility.OpenFilePanelWithFilters("Avatar thumbnail", "", new[] { "Image", "png,jpg,jpeg" });
+            if (string.IsNullOrEmpty(path)) return;
+            Texture2D temp = null;
+            try
+            {
+                if (new System.IO.FileInfo(path).Length > 16*1024*1024) throw new Exception("Choose an image under 16 MB.");
+                temp = new Texture2D(2,2) { hideFlags = HideFlags.HideAndDontSave };
+                if (!temp.LoadImage(System.IO.File.ReadAllBytes(path), true)) throw new Exception("Choose a PNG or JPEG.");
+                ClearImage();
+                preview = temp;
+                imagePath = path;
+                status = "";
+                rights = false;
+            }
+            catch (Exception ex) { if (temp) DestroyImmediate(temp); status = ex.Message; }
+        }
+
+        void PublishPage()
+        {
+            string id;
+            try { id = RavenPublisher.Blueprint(avatar); }
+            catch (Exception ex) { EditorGUILayout.HelpBox(ex.Message, MessageType.Error); return; }
+            if (draftTarget != avatar || draftId != id)
+            {
+                draftTarget = avatar;
+                draftId = id;
+                titleText = avatar.name;
+                details = "";
+                ClearImage();
+                Array.Clear(warnings, 0, warnings.Length);
+                rights = false;
+            }
+            bool create = id.Length == 0;
+            var platform = EditorUserBuildSettings.activeBuildTarget;
+            bool supported = platform == BuildTarget.Android || platform == BuildTarget.StandaloneWindows64 || platform == BuildTarget.iOS;
+            string login;
+            bool signedIn = false;
+            try { RavenPublisher.Account(out login); signedIn = true; }
+            catch (Exception e) { login = e.Message; }
+            using (new EditorGUILayout.VerticalScope(EditorStyles.helpBox))
+            {
+                GUILayout.Label(create ? "New avatar   /   Private" : "Update linked avatar", EditorStyles.boldLabel);
+                GUILayout.Label("Account   ·   " + login, EditorStyles.wordWrappedLabel);
+                if (!create)
+                {
+                    EditorGUILayout.SelectableLabel(id, EditorStyles.miniLabel, GUILayout.Height(19));
+                    if (GUILayout.Button("Copy blueprint ID")) EditorGUIUtility.systemCopyBuffer = id;
+                    EditorGUILayout.HelpBox("Keeps the existing name, description, visibility, tags and thumbnail. Check them in the SDK before uploading changes.", MessageType.Info);
+                }
+                else
+                {
+                    EditorGUILayout.LabelField("Avatar name");
+                    titleText = EditorGUILayout.TextField(titleText);
+                    EditorGUILayout.LabelField("Description");
+                    details = EditorGUILayout.TextArea(details, GUILayout.MinHeight(45));
+                    if (preview)
+                    {
+                        var r = GUILayoutUtility.GetRect(1,125,GUILayout.ExpandWidth(true));
+                        EditorGUI.DrawRect(r, new Color(.04f,.03f,.07f));
+                        GUI.DrawTexture(r, preview, ScaleMode.ScaleToFit);
+                        GUILayout.Label($"{preview.width} × {preview.height}   ·   {System.IO.Path.GetFileName(imagePath)}", EditorStyles.miniLabel);
+                    }
+                    if (GUILayout.Button(preview ? "Change thumbnail" : "Choose thumbnail   ·   PNG or JPEG", GUILayout.Height(26))) ChooseImage();
+                    GUILayout.Space(5);
+                    GUILayout.Label("Content warnings", EditorStyles.boldLabel);
+                    for (int i = 0; i < warnings.Length; i++)
+                        warnings[i] = EditorGUILayout.ToggleLeft(warningNames[i], warnings[i]);
+                }
+            }
+            if (!supported) EditorGUILayout.HelpBox("Switch Unity to Android, Windows x64 or iOS in Build Settings.", MessageType.Warning);
+            if (!avatar.activeInHierarchy) EditorGUILayout.HelpBox("Enable this avatar before building.", MessageType.Warning);
+            if (create && (!preview || string.IsNullOrWhiteSpace(titleText)))
+                EditorGUILayout.HelpBox("Add a name and thumbnail to continue.", MessageType.Info);
+            rights = EditorGUILayout.ToggleLeft("I have upload rights and reviewed the warnings.", rights);
+            using (new EditorGUI.DisabledScope(!rights || !signedIn || !supported || !avatar.activeInHierarchy ||
+                EditorApplication.isPlayingOrWillChangePlaymode || EditorApplication.isCompiling ||
+                (create && (!preview || string.IsNullOrWhiteSpace(titleText)))))
+            {
+                var old = GUI.backgroundColor;
+                GUI.backgroundColor = accent;
+                bool send = GUILayout.Button(create ? "Review & upload private avatar" : "Review & update avatar", GUILayout.Height(36));
+                GUI.backgroundColor = old;
+                if (send)
+                {
+                    GUI.FocusControl(null);
+                    var requested = avatar;
+                    var requestedId = id;
+                    EditorApplication.delayCall += () =>
+                    {
+                        if (this && avatar == requested && draftId == requestedId &&
+                            platform == EditorUserBuildSettings.activeBuildTarget) Upload();
+                    };
+                }
+            }
+            GUILayout.Label("Keep the VRChat SDK panel open. Raven asks for confirmation before uploading.", EditorStyles.wordWrappedMiniLabel);
+        }
+
+        async void Upload()
+        {
+            if (!this || publishing || testing || !rights || !avatar || avatar != draftTarget ||
+                Root(avatar) != avatar || !avatar.activeInHierarchy || EditorApplication.isPlayingOrWillChangePlaymode) return;
+            var target = avatar;
+            var platform = EditorUserBuildSettings.activeBuildTarget;
+            if (platform != BuildTarget.Android && platform != BuildTarget.StandaloneWindows64 && platform != BuildTarget.iOS) return;
+            var id = draftId;
+            var creating = string.IsNullOrEmpty(id);
+            var path = creating ? imagePath : null;
+            publishing = true;
+            fraction = 0;
+            rights = false;
+            status = "Checking account and blueprint…";
+            try
+            {
+                var account = RavenPublisher.Account(out var display);
+                if (RavenPublisher.Blueprint(target) != id) throw new Exception("Blueprint changed. Review the target again.");
+                object data;
+                if (creating)
+                {
+                    if (!preview || !System.IO.File.Exists(path) || string.IsNullOrWhiteSpace(titleText))
+                        throw new Exception("Check the name and thumbnail.");
+                    data = RavenPublisher.Draft(titleText.Trim(), details, warningKeys.Where((key,i) => warnings[i]).ToList());
+                }
+                else data = await RavenPublisher.Existing(id, account, System.Threading.CancellationToken.None);
+                if (!this || !target || avatar != target) return;
+                if (platform != EditorUserBuildSettings.activeBuildTarget || account != RavenPublisher.Account(out _))
+                    throw new Exception("Platform or account changed. Review again.");
+                var summary = RavenPublisher.Summary(data);
+                var message = display + "  /  " + platform + "\nScene object: " + target.name + "\n" + summary +
+                    (creating ? "\nNew private avatar\nThumbnail: " + System.IO.Path.GetFileName(path) :
+                    "\nReplace this platform build for\n" + id + "\nListing details will be retained.");
+                if (!EditorUtility.DisplayDialog("Confirm VRChat upload", message, creating ? "Build & upload" : "Build & replace", "Cancel"))
+                { status = "Upload canceled."; return; }
+                if (!target || avatar != target || !target.activeInHierarchy || Root(target) != target ||
+                    EditorApplication.isPlayingOrWillChangePlaymode || EditorApplication.isCompiling ||
+                    platform != EditorUserBuildSettings.activeBuildTarget || RavenPublisher.Blueprint(target) != id ||
+                    account != RavenPublisher.Account(out _))
+                    throw new Exception("Account, scene or target changed. Review again.");
+                status = "SDK validation and build…";
+                Repaint();
+                await RavenPublisher.Send(target, data, path, System.Threading.CancellationToken.None, (sender, update) =>
+                {
+                    fraction = Mathf.Clamp01(update.Item2 > 1 ? update.Item2 / 100f : update.Item2);
+                    status = update.Item1 ?? "Uploading…";
+                    if (this) Repaint();
+                });
+                lastUpload = DateTime.Now.ToShortTimeString() + "   ·   " + summary + "   ·   " + platform;
+                status = "SDK upload completed. Save the scene to retain the blueprint ID.";
+            }
+            catch (Exception e)
+            {
+                status = "Upload not confirmed. " + e.GetBaseException().Message + " Check the SDK panel before retrying.";
+            }
+            finally { publishing = false; if (this) Repaint(); }
+        }
+
+        void DrawRaven()
+        {
+            Header();
+            Tabs();
+            if (publishing) EditorGUI.ProgressBar(GUILayoutUtility.GetRect(1, 19, GUILayout.ExpandWidth(true)), fraction, status);
+            else if (!string.IsNullOrEmpty(status)) EditorGUILayout.HelpBox(status, MessageType.Info);
+            using (new EditorGUI.DisabledScope(publishing || testing))
             using (var view = new EditorGUILayout.ScrollViewScope(scroll))
             {
                 scroll = view.scrollPosition;
@@ -121,7 +352,7 @@ namespace Nevermore
                     if (GUILayout.Button("Creator Tools")) MidnightTools.Open();
                 }
                 EditorGUILayout.LabelField("Build target", EditorUserBuildSettings.activeBuildTarget.ToString());
-                if (!string.IsNullOrEmpty(status)) EditorGUILayout.HelpBox(status, MessageType.Info);
+                if (lastUpload.Length > 0) GUILayout.Label("Last upload   " + lastUpload, EditorStyles.wordWrappedMiniLabel);
                 if (avatarType == null)
                 {
                     EditorGUILayout.HelpBox("Avatar tools require VRChat SDK – Avatars. For worlds, use the SDK panel above.", MessageType.Info);
@@ -133,7 +364,8 @@ namespace Nevermore
                     EditorGUI.BeginChangeCheck();
                     var next = (GameObject)EditorGUILayout.ObjectField(avatar, typeof(GameObject), true);
                     if (EditorGUI.EndChangeCheck()) Pick(next);
-                    if (GUILayout.Button("Use selection", GUILayout.Width(108))) Pick(Selection.activeGameObject);
+                    if (GUILayout.Button("Scene ▾", GUILayout.Width(66))) ChooseAvatar();
+                    if (GUILayout.Button("Selection", GUILayout.Width(75))) Pick(Selection.activeGameObject);
                 }
                 if (!avatar || Root(avatar) != avatar)
                 {
@@ -142,6 +374,8 @@ namespace Nevermore
                     return;
                 }
 
+                if (page == 0) { PublishPage(); return; }
+                if (page == 2)
                 using (new EditorGUILayout.VerticalScope(EditorStyles.helpBox))
                 {
                     GUILayout.Label("d4rkAvatarOptimizer  ·  by d4rkpl4y3r", EditorStyles.boldLabel);
@@ -161,6 +395,7 @@ namespace Nevermore
                         EditorGUILayout.LabelField("Review Apply On Upload in the component Inspector before publishing.", EditorStyles.wordWrappedLabel);
                     }
                 }
+                if (page == 2) return;
                 if (GUILayout.Button("Scan avatar including inactive objects", GUILayout.Height(28))) Scan();
                 if (report.Length > 0) EditorGUILayout.HelpBox(report, MessageType.Info);
                 foreach (var issue in issues)
@@ -170,7 +405,7 @@ namespace Nevermore
                     !avatar.activeInHierarchy || Application.platform != RuntimePlatform.WindowsEditor ||
                     EditorUserBuildSettings.activeBuildTarget != BuildTarget.StandaloneWindows64))
                     if (GUILayout.Button(testing ? "Testing…" : "Build & Test locally (Windows PC)")) TestAvatar();
-                EditorGUILayout.LabelField("Use the official SDK panel for validation and upload. Confirm the avatar and platform there.", EditorStyles.wordWrappedLabel);
+                EditorGUILayout.LabelField("Local testing requires Windows. Open Publish to review the active platform and upload through the SDK.", EditorStyles.wordWrappedLabel);
             }
         }
 
@@ -246,7 +481,7 @@ namespace Nevermore
         // Resolve only the public SDK API so projects without the Avatars package can load Nevermore.
         async void TestAvatar()
         {
-            if (testing) return;
+            if (testing || publishing) return;
             testing = true;
             var target = avatar;
             try

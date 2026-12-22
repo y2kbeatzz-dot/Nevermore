@@ -4,6 +4,19 @@ Free, original Gothic / emo customization for actual Unity Editor workspaces. Cr
 
 [Website](https://y2kbeatzz-dot.github.io/Nevermore/) · [Interactive panel preview](https://y2kbeatzz-dot.github.io/Nevermore/#preview) · [Try Winter Eclipse](https://y2kbeatzz-dot.github.io/Nevermore/?theme=winter#preview) · [Releases](https://github.com/y2kbeatzz-dot/Nevermore/releases)
 
+## 0.6.0 — Raven Publisher
+
+![Moonlit Raven](Packages/com.ksyusha.nevermore/Editor/RavenBanner.jpg)
+
+**Nevermore SDK · Raven · Made by Ksyusha (Ксюша)**
+
+Open **Nevermore → SDK — Raven** in an Avatars project. Sign in via **VRChat SDK panel**, leave it open and return to Raven. Select a scene avatar and check Unity’s active build target. **Checks** scans the source hierarchy. **Optimizer** manages optional d4rkAvatarOptimizer setup.
+
+- **Publish a new avatar** with a name, description, PNG or JPEG thumbnail and applicable warnings. First uploads are private.
+- **Update a linked avatar** after verifying ownership. Raven passes the current listing data and blueprint to the SDK. Review existing warnings and edit metadata in the official SDK before updating. Updating a public avatar retains public visibility.
+- Review the account, platform and destination in the confirmation dialog. The VRChat SDK performs validation, build and upload. Save the scene after success. If the outcome is unclear, verify the remote listing and Pipeline Manager before retrying.
+- The official SDK handles sign-in and world uploads. The avatar publisher requires compatible public SDK methods. Local Build & Test requires Windows.
+
 ## 0.5.0 — Raven
 
 **Nevermore SDK · Made by Ksyusha (Ксюша)**
@@ -12,7 +25,7 @@ Open **Nevermore → SDK — Raven** or use **Raven SDK** on the dashboard. The 
 
 **Optional [d4rkAvatarOptimizer](https://github.com/d4rkc0d3r/d4rkAvatarOptimizer) by d4rkpl4y3r** stays separate. Copy the repository URL in Raven, add it in VCC or ALCOM and install a compatible version in the avatar project. Raven checks inactive children too. Adding the component changes the scene and supports Undo. Inspect Apply On Upload and test the result before publishing.
 
-On Windows with a Windows x64 target, open the official VRChat SDK panel and sign in before using local Build & Test. On macOS use the scan and optimizer controls, then open the SDK panel for supported build actions. Always confirm target and avatar in the official panel before uploading. Raven does not upload automatically.
+On Windows with a Windows x64 target, open the official VRChat SDK panel and sign in before using local Build & Test. On macOS use the scan and optimizer controls, then open the SDK panel for supported build actions. Version 0.6.0 adds direct avatar publishing with confirmation.
 
 ## 0.4.0 — Midnight
 

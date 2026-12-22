@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.6.0 — Raven Publisher
+
+- Added a moonlit banner with creator credit, avatar picker, thumbnail preview, publishing review, SDK upload progress when available, and separate Checks and Optimizer tabs.
+- New avatars default to private. Linked builds verify the owner and reuse the existing listing.
+
 ## 0.5.1 — Raven panel visibility
 
 - Moved Raven controls into a full-height child of the themed window. Only the parent receives the SDK backdrop. The official VRChat SDK panel keeps its own styling.
