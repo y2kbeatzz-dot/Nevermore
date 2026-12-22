@@ -4,6 +4,18 @@ Free, original Gothic / emo customization for actual Unity Editor workspaces. Cr
 
 [Website](https://y2kbeatzz-dot.github.io/Nevermore/) · [Interactive panel preview](https://y2kbeatzz-dot.github.io/Nevermore/#preview) · [Try Winter Eclipse](https://y2kbeatzz-dot.github.io/Nevermore/?theme=winter#preview) · [Releases](https://github.com/y2kbeatzz-dot/Nevermore/releases)
 
+## 0.8.0 — Standalone Raven SDK
+
+**Made by Ksyusha (Ксюша)**
+
+Add [the VPM repository](https://raw.githubusercontent.com/y2kbeatzz-dot/Nevermore/vpm/index.json) to VCC or ALCOM. Install **Raven SDK** for the creator tools alone or **Nevermore** for the same tools with editor themes. Install only one. If both are present, the standalone assembly defers to Nevermore 0.5.0 and newer, so update Nevermore to get the latest features. To switch, back up your project and replace Nevermore with Raven in the package manager. The standalone ZIP is also available on [Releases](https://github.com/y2kbeatzz-dot/Nevermore/releases).
+
+Raven works independently of Nevermore in Unity 2022.3. Use a VRChat Avatars or Worlds project for the corresponding build APIs. Authentication, validation and transfer use the official SDK. The standalone assembly is Ksyusha.Raven.Editor and retains the Nevermore namespace for scripts.
+
+- **Raven SDK → World Studio** checks the active scene for its descriptor, spawn assignments, lights and missing scripts. Save a single scene for local builds. Windows supports local client testing when the SDK exposes a compatible method. Complete world publishing and disclosures in the official Builder.
+- **Raven SDK → Scene Content** searches loaded scenes, locates objects and copies blueprint IDs. Owners can review and confirm avatar name and description changes without rebuilding. For the full online library, open the official Content Manager.
+- **Transfer recovery** appears when the SDK reports a successful local build with an accessible bundle path followed by a failed transfer. Keep Raven open. Check Content Manager before retrying. The retry requires the same account, object, blueprint, platform and file digest. It sends the previous build and excludes subsequent scene changes. If the SDK does not expose the file or its transfer method, use the normal publishing flow after checking the record.
+
 ## 0.7.0 — Raven SDK
 
 ![Moonlit Raven](Packages/com.ksyusha.nevermore/Editor/RavenBanner.jpg)

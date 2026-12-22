@@ -35,7 +35,7 @@ jobs:
           else
             args=()
             if [[ "$version" == *-* ]]; then args+=(--prerelease); fi
-            gh release create "$tag" "dist/com.ksyusha.nevermore-$version.zip" dist/package.json --target "$GITHUB_SHA" --title "Nevermore $version" --notes "Original editor-only Nevermore package. See README and CHANGELOG for capabilities and limitations." "${args[@]}"
+            gh release create "$tag" "dist/com.ksyusha.nevermore-$version.zip" dist/package.json "dist/com.ksyusha.raven-$version.zip" dist/raven.json --target "$GITHUB_SHA" --title "Nevermore and Raven SDK $version" --notes "Choose Raven SDK alone or Nevermore with Raven included. See README and CHANGELOG for capabilities and limitations." "${args[@]}"
           fi
       - name: Create VPM listing from all releases
         run: python3 scripts/listing.py

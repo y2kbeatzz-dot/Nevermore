@@ -6,7 +6,7 @@ using UnityEngine;
 
 namespace Nevermore
 {
-    internal sealed class RavenWindow : EditorWindow
+    internal sealed partial class RavenWindow : EditorWindow
     {
         const string Repo = "https://d4rkc0d3r.github.io/vpm-repos/main.json";
         const string Descriptor = "VRC.SDK3.Avatars.Components.VRCAvatarDescriptor";
@@ -21,10 +21,13 @@ namespace Nevermore
         readonly List<(GameObject obj, string label)> issues = new List<(GameObject, string)>();
         Component[] optimizers = Array.Empty<Component>();
 
+#if !RAVEN_STANDALONE
         [MenuItem("Nevermore/SDK — Raven", false, 41)]
+#endif
         internal static void Open()
         {
-            var window = GetWindow<RavenWindow>("Nevermore SDK");
+            var window = GetWindow<RavenWindow>("Raven SDK");
+            if (!publishing && !testing && !window.busy) window.page = RavenSDK.WorldsOnly ? 3 : 0;
             window.minSize = new Vector2(345, 325);
             if (!publishing && !testing && (!window.avatar || window.Root(Selection.activeGameObject))) window.Pick(Selection.activeGameObject);
             window.Show();
@@ -37,8 +40,11 @@ namespace Nevermore
             EditorApplication.delayCall += FirstProbe;
             LoadArt();
             avatarType = ComponentType(Descriptor);
+            if (RavenSDK.WorldsOnly) page = 3;
             optimizerType = ComponentType("d4rkAvatarOptimizer");
+#if !RAVEN_STANDALONE
             Store.Changed += Repaint;
+#endif
             Undo.undoRedoPerformed += Refresh;
             EditorApplication.hierarchyChanged += Refresh;
             Refresh();
@@ -54,7 +60,9 @@ namespace Nevermore
             banner = null;
             bannerOwned = false;
             labels.Clear();
+#if !RAVEN_STANDALONE
             Store.Changed -= Repaint;
+#endif
             Undo.undoRedoPerformed -= Refresh;
             EditorApplication.hierarchyChanged -= Refresh;
         }
@@ -108,7 +116,7 @@ namespace Nevermore
         readonly bool[] warnings = new bool[5];
         static readonly string[] warningKeys = { "content_adult", "content_gore", "content_horror", "content_sex", "content_violence" };
         static readonly string[] warningNames = { "Adult language and themes", "Excessive gore", "Extreme horror", "Sexually suggestive", "Graphic violence" };
-        static readonly string[] pages = { "Publish", "Checks", "Optimizer" };
+        static readonly string[] pages = { "Publish", "Checks", "Optimize", "World", "Content" };
         static bool publishing;
         float fraction;
         Color accent;
@@ -195,7 +203,11 @@ namespace Nevermore
         {
             // Decode the original JPEG. Texture importer settings and platform overrides
             // can otherwise leave the banner black after a build target switch.
+#if !RAVEN_STANDALONE
             const string asset = "Packages/com.ksyusha.nevermore/Editor/RavenBanner.jpg";
+#else
+            const string asset = "Packages/com.ksyusha.raven/Editor/RavenBanner.jpg";
+#endif
             Texture2D raw = null;
             try
             {
@@ -217,16 +229,24 @@ namespace Nevermore
 
         void Header()
         {
+#if !RAVEN_STANDALONE
             var style = Workspace.For("VRChat SDK");
             accent = Store.Data.enabled && style != null && style.enabled ?
                 Color.Lerp(style.ColorOf(style.accent, Lilac), Lilac, .62f) : Lilac;
+#else
+            accent = Lilac;
+#endif
             var r = Row(Mathf.Clamp(position.width * .29f, 96, 156));
             Fill(r, Surface, 0);
             if (banner && Event.current.type == EventType.Repaint && r.width > 0 && r.height > 0)
                 GUI.DrawTexture(r, banner, ScaleMode.ScaleAndCrop, false);
             var x = r.x + 17;
             var y = r.center.y - 36;
+#if !RAVEN_STANDALONE
             Caption(new Rect(x,y,176,14), "N E V E R M O R E    /    S D K", Lilac, 9, true);
+#else
+            Caption(new Rect(x,y,176,14), "C R E A T O R    /    S D K", Lilac, 9, true);
+#endif
             Caption(new Rect(x-1,y+11,175,41), "Raven", Paper, 31, true);
             Caption(new Rect(x,y+53,185,17), "Made by Ksyusha (Ксюша)", Paper, 11);
         }
@@ -242,10 +262,12 @@ namespace Nevermore
                 var tab = Inset(new Rect(track.x+i*width,track.y,width,track.height), 3);
                 if (page == i) Fill(tab, Color.Lerp(Surface, accent, .23f), 7);
                 else if (tab.Contains(Event.current.mousePosition)) Fill(tab, Edge);
-                Caption(tab, pages[i], i == page ? accent : Muted, 12, true, TextAnchor.MiddleCenter);
+                Caption(tab, pages[i], i == page ? accent : Muted, position.width < 400 ? 10 : 11, true, TextAnchor.MiddleCenter);
                 if (GUI.Button(tab, GUIContent.none, GUIStyle.none))
                 {
+                    if (publishing || testing || busy) continue;
                     page = i;
+                    Probe();
                     scroll = Vector2.zero;
                     GUI.FocusControl(null);
                 }
@@ -489,6 +511,13 @@ namespace Nevermore
             }
             GUILayout.Space(6);
             rights = Check("I have upload rights and reviewed the warnings.", rights);
+            if (failedTarget && failedTarget == avatar && id == failedId && failedOwner == session.AccountId &&
+                platform == failedPlatform && System.IO.File.Exists(failedBundle))
+            {
+                Note("Check Content Manager before resending the previous build. This skips rebuilding.");
+                using (new EditorGUI.DisabledScope(!session.Ready || !rights || checkingRecord || (failedFirst && !preview)))
+                    if (ActionRow("Review and retry previous file")) RetryFile();
+            }
             if (reason.Length > 0) Note(reason);
             else if (create && (!preview || string.IsNullOrWhiteSpace(titleText)))
                 Note(!preview && string.IsNullOrWhiteSpace(titleText) ? "Add a name and thumbnail." :
@@ -523,6 +552,8 @@ namespace Nevermore
             var id = draftId;
             var creating = string.IsNullOrEmpty(id);
             string path = null, sdkError = "", stage = "Account and blueprint";
+            string builtPath = null, transferOwner = null, transferStep = "";
+            failedTarget = null;
             failureDetail = "";
             bool resume = false;
             publishing = true;
@@ -536,6 +567,7 @@ namespace Nevermore
                 var current = RavenSDK.GetConnection();
                 if (!current.Ready || current.AccountId != session.AccountId) throw new Exception("Reconnect VRChat and review again.");
                 var account = RavenPublisher.Account(out var display);
+                transferOwner = account;
                 if (RavenPublisher.Blueprint(target) != id) throw new Exception("Blueprint changed. Review the target again.");
                 object data;
                 if (creating)
@@ -589,13 +621,13 @@ namespace Nevermore
                 {
                     stage = "File transfer";
                     fraction = Mathf.Clamp01(update.Item2 > 1 ? update.Item2 / 100f : update.Item2);
-                    status = Clean(update.Item1 ?? "Uploading…");
+                    status = transferStep = Clean(update.Item1 ?? "Uploading…");
                     if (this) Repaint();
                 }, (sender, messageText) =>
                 {
                     status = Clean(messageText);
                     if (this) Repaint();
-                }, (sender, error) => sdkError = Clean(error));
+                }, (sender, error) => sdkError = Clean(error), (sender, file) => builtPath = file);
                 if (!string.IsNullOrWhiteSpace(sdkError)) throw new Exception(sdkError);
                 pendingId = null;
                 lastUpload = DateTime.Now.ToShortTimeString() + "   ·   " + summary + "   ·   " + platform;
@@ -603,7 +635,8 @@ namespace Nevermore
             }
             catch (Exception e)
             {
-                failureDetail = Explain(e, sdkError, stage);
+                if (stage == "File transfer") RememberTransfer(target,transferOwner,builtPath,platform,creating || resume);
+                failureDetail = Explain(e, sdkError, stage + (transferStep.Length > 0 ? " · " + transferStep + " · " + fraction.ToString("P0") : ""));
                 status = "Upload not confirmed. " + failureDetail + "\nCheck upload status or VRChat Content Manager before retrying. Keep the blueprint ID.";
             }
             finally
@@ -642,7 +675,7 @@ namespace Nevermore
                     scroll = view.scrollPosition;
                     if (publishing) EditorGUI.ProgressBar(Row(20), fraction, status);
                     else if (!string.IsNullOrEmpty(status)) Note(status);
-                    using (new EditorGUI.DisabledScope(publishing || testing))
+                    using (new EditorGUI.DisabledScope(publishing || testing || busy))
                     {
                         DrawPage();
                         GUILayout.Space(6);
@@ -651,9 +684,15 @@ namespace Nevermore
                         var left = new Rect(links.x,links.y,links.width/2,28);
                         var right = new Rect(left.xMax,links.y,left.width,28);
                         Caption(left,"VRChat SDK",Muted,11,true);
+#if !RAVEN_STANDALONE
                         Caption(right,"Creator Tools",Muted,11,true,TextAnchor.MiddleRight);
                         if (GUI.Button(left,GUIContent.none,GUIStyle.none)) OpenSdk();
                         if (GUI.Button(right,GUIContent.none,GUIStyle.none)) MidnightTools.Open();
+#else
+                        Caption(right,"Build Settings",Muted,11,true,TextAnchor.MiddleRight);
+                        if (GUI.Button(left,GUIContent.none,GUIStyle.none)) OpenSdk();
+                        if (GUI.Button(right,GUIContent.none,GUIStyle.none)) EditorApplication.ExecuteMenuItem("File/Build Settings...");
+#endif
                     }
                 }
             }
@@ -664,8 +703,10 @@ namespace Nevermore
         {
             ConnectionBar();
             if (failureDetail.Length > 0 && ActionRow("Copy last upload error"))
-                EditorGUIUtility.systemCopyBuffer = "Raven 0.7.0 · Unity " + Application.unityVersion + "\n" + failureDetail;
-            if (avatarType == null) return;
+                EditorGUIUtility.systemCopyBuffer = "Raven 0.8.0 · Unity " + Application.unityVersion + "\n" + failureDetail;
+            if (page == 3) { WorldPage(); return; }
+            if (page == 4) { ContentPage(); return; }
+            if (avatarType == null) { Note("Open an Avatars project to use this tab."); return; }
             SourceRow();
             if (lastUpload.Length > 0) Note("Last upload   " + lastUpload);
             if (!avatar || Root(avatar) != avatar)
@@ -814,7 +855,7 @@ namespace Nevermore
         void Probe()
         {
             var before = session;
-            session = RavenSDK.GetConnection();
+            session = RavenSDK.ConnectionFor(page == 3 || RavenSDK.WorldsOnly);
             var platform = EditorUserBuildSettings.activeBuildTarget;
             bool changed = before.Status != session.Status || before.AccountId != session.AccountId ||
                 before.DisplayName != session.DisplayName || before.Detail != session.Detail || platform != observedTarget;

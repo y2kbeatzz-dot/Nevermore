@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.8.0 — Standalone Raven SDK
+
+- Separate editor-only Raven ZIP and VPM entry, plus integrated Nevermore build.
+- World checks and local builds, scene content search, and confirmed owner listing edits.
+- Show the last transfer step and allow a manually confirmed retry of an unchanged, verified bundle when the SDK exposes it.
+
 ## 0.7.0 — Raven SDK
 
 - Added Raven SDK menu, public editor API, connection status and guided VRChat sign-in.

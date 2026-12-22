@@ -75,3 +75,6 @@ manifest["url"] = f'https://github.com/y2kbeatzz-dot/Nevermore/releases/download
 manifest["zipSHA256"] = hashlib.sha256(archive.read_bytes()).hexdigest()
 (output / "package.json").write_text(json.dumps(manifest, indent=2) + "\n")
 print(f"Built {archive} ({archive.stat().st_size} bytes)")
+
+from raven_package import build_raven
+build_raven(package,output,manifest)

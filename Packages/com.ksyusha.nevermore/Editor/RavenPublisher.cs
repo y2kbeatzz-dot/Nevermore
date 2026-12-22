@@ -24,7 +24,7 @@ namespace Nevermore
         static Type Require(string name) => Find(name) ??
             throw new InvalidOperationException("Missing " + name + ". Check the installed VRChat SDK.");
 
-        static object Read(object obj, string key)
+        internal static object Read(object obj, string key)
         {
             if (obj == null) return null;
             var t = obj as Type ?? obj.GetType();
@@ -36,7 +36,7 @@ namespace Nevermore
             throw new MissingMemberException(t.FullName, key);
         }
 
-        static void Write(object obj, string key, object value)
+        internal static void Write(object obj, string key, object value)
         {
             var t = obj.GetType();
             var p = t.GetProperty(key);
@@ -120,8 +120,41 @@ namespace Nevermore
             });
         }
 
+        // Only accept the SDK signature for a named, owned avatar and a specific bundle.
+        internal static async Task Update(string operation, string id, object data, string bundle, string thumbnail)
+        {
+            if (operation != "UpdateAvatarInfo" && operation != "UpdateAvatarBundle") throw new ArgumentException(nameof(operation));
+            bool transfer = operation == "UpdateAvatarBundle";
+            int count = transfer ? 3 : 2;
+            var method = Require(Api + "VRCApi").GetMethods(BindingFlags.Static | BindingFlags.Public).FirstOrDefault(m =>
+            {
+                var p = m.GetParameters();
+                return m.Name == operation && typeof(Task).IsAssignableFrom(m.ReturnType) &&
+                    p.Length >= count && p[0].ParameterType == typeof(string) && p[1].ParameterType == data.GetType() &&
+                    (!transfer || p[2].ParameterType == typeof(string)) &&
+                    p.Skip(count).All(x => x.IsOptional || x.ParameterType == typeof(CancellationToken));
+            });
+            if (method == null) throw new MissingMethodException("This SDK does not expose " + operation + ". Use the official SDK panel.");
+            var args = method.GetParameters().Select(x => x.ParameterType == typeof(CancellationToken) ?
+                (object)CancellationToken.None : Type.Missing).ToArray();
+            args[0] = id;
+            args[1] = data;
+            if (transfer)
+            {
+                args[2] = bundle;
+                if (thumbnail != null)
+                {
+                    var image = method.GetParameters().Skip(3).FirstOrDefault(x => x.ParameterType == typeof(string) &&
+                        (x.Name.ToLowerInvariant().Contains("image") || x.Name.ToLowerInvariant().Contains("thumbnail")));
+                    if (image == null) throw new MissingMethodException("This SDK cannot resume a thumbnail. Use the regular publish flow.");
+                    args[image.Position] = thumbnail;
+                }
+            }
+            await (Task)method.Invoke(null,args);
+        }
+
         internal static async Task Send(GameObject target, object data, string path, CancellationToken token,
-            EventHandler<(string, float)> progress, EventHandler<string> buildProgress, EventHandler<string> error)
+            EventHandler<(string, float)> progress, EventHandler<string> buildProgress, EventHandler<string> error, EventHandler<string> built)
         {
             var api = Require("VRC.SDK3A.Editor.IVRCSdkAvatarBuilderApi");
             var builder = RavenSDK.Builder();
@@ -137,11 +170,13 @@ namespace Nevermore
                 e.Name == "OnSdkUploadProgress" && e.EventHandlerType == progress.GetType());
             var events = types.SelectMany(t => t.GetEvents()).Where(e => e.EventHandlerType == typeof(EventHandler<string>)).ToArray();
             var build = events.FirstOrDefault(e => e.Name == "OnSdkBuildProgress");
+            var success = events.FirstOrDefault(e => e.Name == "OnSdkBuildSuccess");
             var failed = events.FirstOrDefault(e => e.Name == "OnSdkUploadError");
             var invalid = events.FirstOrDefault(e => e.Name == "OnSdkBuildError");
             try
             {
                 evt?.AddEventHandler(builder, progress);
+                success?.AddEventHandler(builder, built);
                 build?.AddEventHandler(builder, buildProgress);
                 invalid?.AddEventHandler(builder, error);
                 failed?.AddEventHandler(builder, error);
@@ -150,6 +185,7 @@ namespace Nevermore
             finally
             {
                 evt?.RemoveEventHandler(builder, progress);
+                success?.RemoveEventHandler(builder, built);
                 build?.RemoveEventHandler(builder, buildProgress);
                 failed?.RemoveEventHandler(builder, error);
                 invalid?.RemoveEventHandler(builder, error);

@@ -34,6 +34,16 @@ namespace Nevermore
         static readonly Type panel = TypeCache.GetTypesDerivedFrom<EditorWindow>()
             .FirstOrDefault(t => t.Name == "VRCSdkControlPanel");
         static MethodInfo getBuilder;
+        internal static readonly Type worldApi = RavenPublisher.Find("VRC.SDK3.Editor.IVRCSdkWorldBuilderApi");
+        internal static readonly Type worldDescriptor = RavenPublisher.Find("VRC.SDK3.Components.VRCSceneDescriptor")
+            ?? RavenPublisher.Find("VRC.SDKBase.VRC_SceneDescriptor");
+        internal static bool WorldsOnly => worldApi != null && api == null;
+
+        [MenuItem("Raven SDK/World Studio", false, 3)]
+        public static void OpenWorld() => RavenWindow.ShowPage(3);
+
+        [MenuItem("Raven SDK/Scene Content", false, 4)]
+        public static void OpenContent() => RavenWindow.ShowPage(4);
 
         [MenuItem("Raven SDK/Avatar Studio", false, 1)]
         public static void Open() => RavenWindow.Open();
@@ -41,7 +51,7 @@ namespace Nevermore
         [MenuItem("Raven SDK/Connect to VRChat", false, 2)]
         public static void Connect()
         {
-            var window = EditorWindow.GetWindow<RavenWindow>("Nevermore SDK");
+            var window = EditorWindow.GetWindow<RavenWindow>("Raven SDK");
             window.Show();
             window.BeginConnect();
         }
@@ -65,27 +75,32 @@ namespace Nevermore
             return EditorApplication.ExecuteMenuItem("VRChat SDK/Show Control Panel");
         }
 
-        static object TryBuilder()
+        static object TryBuilder(bool world = false)
         {
-            if (api == null || panel == null) return null;
+            var contract = world ? worldApi : api;
+            if (contract == null || panel == null) return null;
             if (getBuilder == null)
             {
                 var method = panel.GetMethods(BindingFlags.Public | BindingFlags.Static)
                     .FirstOrDefault(m => m.Name == "TryGetBuilder" && m.IsGenericMethodDefinition &&
                         m.GetGenericArguments().Length == 1 && m.GetParameters().Length == 1 && m.GetParameters()[0].IsOut);
                 if (method == null) throw new MissingMethodException("Update the VRChat SDK. TryGetBuilder is unavailable.");
-                getBuilder = method.MakeGenericMethod(api);
+                getBuilder = method;
             }
             var args = new object[1];
-            return (bool)getBuilder.Invoke(null, args) ? args[0] : null;
+            return (bool)getBuilder.MakeGenericMethod(contract).Invoke(null, args) ? args[0] : null;
         }
 
-        internal static object Builder() => TryBuilder() ??
+        internal static object Builder(bool world = false) => TryBuilder(world) ??
             throw new InvalidOperationException("Connect VRChat and open the SDK Builder tab, then retry.");
 
-        public static Connection GetConnection()
+        public static Connection GetConnection() => ConnectionFor(WorldsOnly);
+
+        internal static Connection ConnectionFor(bool world)
         {
-            if (api == null || descriptor == null)
+            if (world && (worldApi == null || worldDescriptor == null))
+                return new Connection(State.Missing, "Open a VRChat Worlds project with the Worlds SDK installed.");
+            if (!world && (api == null || descriptor == null))
                 return new Connection(State.Missing, "Install VRChat SDK – Avatars in this project using VCC or ALCOM.");
             if (panel == null) return new Connection(State.Incompatible, "VRChat SDK control panel unavailable. Check Console.");
             string name = "", id = "";
@@ -93,11 +108,11 @@ namespace Nevermore
             {
                 try { id = RavenPublisher.Account(out name); }
                 catch (InvalidOperationException e) { return new Connection(State.SignedOut, e.Message); }
-                if (TryBuilder() == null)
+                if (TryBuilder(world) == null)
                     return new Connection(State.PanelClosed, "Signed in. Open the SDK Builder tab and keep it open.", name, id);
-                if (RavenPublisher.UploadMethod(api) == null)
+                if (!world && RavenPublisher.UploadMethod(api) == null)
                     return new Connection(State.Incompatible, "This SDK has no compatible avatar upload method. Update the Avatars package.", name, id);
-                return new Connection(State.Ready, "Avatar builder connected", name, id);
+                return new Connection(State.Ready, world ? "World builder connected" : "Avatar builder connected", name, id);
             }
             catch (Exception ex) { return new Connection(State.Incompatible, ex.GetBaseException().Message, name, id); }
         }
