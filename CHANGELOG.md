@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.8.3 — Pending avatar recovery
+
+- Route pending IDs through a fresh SDK build, size checks, verified temporary bundle and PNG, and one confirmed file transfer. Recheck the remote platform after transfer, including ambiguous errors.
+- Match SDK overloads with thumbnail and progress arguments. Preserve existing blueprint IDs and reject changes to owner or target.
+
 ## 0.8.2 — Unity compilation fix
 
 - Fully qualify CancellationToken in RavenPanel's transfer verification code. Check both package variants for missing threading imports before publishing.

@@ -52,7 +52,7 @@ def build_raven(package, output, base):
             z.writestr(path,data)
     with zipfile.ZipFile(archive) as z:
         assert z.testzip() is None
-        for stem in ("RavenWindow","RavenSDK","RavenPublisher","RavenStudio","RavenPanel"):
+        for stem in ("RavenWindow","RavenSDK","RavenPublisher","RavenStudio","RavenPanel","RavenRecovery"):
             assert "Editor/"+stem+".cs" in z.namelist()
         assert z.read("Editor/RavenBanner.jpg").startswith(b"\xff\xd8")
         assert b"com.ksyusha.raven/Editor/RavenBanner.jpg" in z.read("Editor/RavenWindow.cs")

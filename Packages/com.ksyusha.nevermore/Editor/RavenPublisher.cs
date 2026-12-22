@@ -120,35 +120,49 @@ namespace Nevermore
             });
         }
 
-        // Only accept the SDK signature for a named, owned avatar and a specific bundle.
-        internal static async Task Update(string operation, string id, object data, string bundle, string thumbnail)
+        static ParameterInfo ImageParameter(MethodInfo method) =>
+            method.GetParameters().Skip(3).FirstOrDefault(p => p.ParameterType == typeof(string) &&
+                ((p.Name ?? "").IndexOf("image", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                 (p.Name ?? "").IndexOf("thumbnail", StringComparison.OrdinalIgnoreCase) >= 0));
+
+        static MethodInfo UpdateMethod(string operation, Type record, bool needsImage)
         {
-            if (operation != "UpdateAvatarInfo" && operation != "UpdateAvatarBundle") throw new ArgumentException(nameof(operation));
             bool transfer = operation == "UpdateAvatarBundle";
             int count = transfer ? 3 : 2;
-            var method = Require(Api + "VRCApi").GetMethods(BindingFlags.Static | BindingFlags.Public).FirstOrDefault(m =>
-            {
-                var p = m.GetParameters();
-                return m.Name == operation && typeof(Task).IsAssignableFrom(m.ReturnType) &&
-                    p.Length >= count && p[0].ParameterType == typeof(string) && p[1].ParameterType == data.GetType() &&
-                    (!transfer || p[2].ParameterType == typeof(string)) &&
-                    p.Skip(count).All(x => x.IsOptional || x.ParameterType == typeof(CancellationToken));
-            });
-            if (method == null) throw new MissingMethodException("This SDK does not expose " + operation + ". Use the official SDK panel.");
+            return Require(Api + "VRCApi").GetMethods(BindingFlags.Static | BindingFlags.Public)
+                .Where(m => m.Name == operation && typeof(Task).IsAssignableFrom(m.ReturnType))
+                .Where(m =>
+                {
+                    var p = m.GetParameters();
+                    if (p.Length < count || p[0].ParameterType != typeof(string) || p[1].ParameterType != record ||
+                        (transfer && p[2].ParameterType != typeof(string))) return false;
+                    var image = transfer ? ImageParameter(m) : null;
+                    if (needsImage && image == null) return false;
+                    return p.Skip(count).All(x => x.IsOptional || x.ParameterType == typeof(CancellationToken) ||
+                        (image != null && x.Position == image.Position) || (transfer && x.ParameterType == typeof(Action<string,float>)));
+                }).OrderByDescending(m => m.GetParameters().Any(p => p.ParameterType == typeof(Action<string,float>)))
+                .FirstOrDefault();
+        }
+
+        internal static bool SupportsPendingTransfer(object data) =>
+            UpdateMethod("UpdateAvatarBundle",data.GetType(),true) != null;
+
+        internal static async Task Update(string operation, string id, object data, string bundle, string thumbnail,
+            Action<string,float> progress = null)
+        {
+            if (operation != "UpdateAvatarInfo" && operation != "UpdateAvatarBundle") throw new ArgumentException(nameof(operation));
+            var method = UpdateMethod(operation,data.GetType(),thumbnail != null);
+            if (method == null) throw new MissingMethodException("This SDK cannot perform this transfer. Use the official Builder with the same blueprint ID.");
             var args = method.GetParameters().Select(x => x.ParameterType == typeof(CancellationToken) ?
-                (object)CancellationToken.None : Type.Missing).ToArray();
+                (object)CancellationToken.None : x.ParameterType == typeof(Action<string,float>) ?
+                (object)(progress ?? new Action<string,float>((_,value) => { })) : Type.Missing).ToArray();
             args[0] = id;
             args[1] = data;
-            if (transfer)
+            if (operation == "UpdateAvatarBundle")
             {
                 args[2] = bundle;
-                if (thumbnail != null)
-                {
-                    var image = method.GetParameters().Skip(3).FirstOrDefault(x => x.ParameterType == typeof(string) &&
-                        (x.Name.ToLowerInvariant().Contains("image") || x.Name.ToLowerInvariant().Contains("thumbnail")));
-                    if (image == null) throw new MissingMethodException("This SDK cannot resume a thumbnail. Use the regular publish flow.");
-                    args[image.Position] = thumbnail;
-                }
+                var image = ImageParameter(method);
+                if (image != null) args[image.Position] = thumbnail;
             }
             await (Task)method.Invoke(null,args);
         }

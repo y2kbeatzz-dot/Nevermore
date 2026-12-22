@@ -4,11 +4,17 @@ Free, original Gothic / emo customization for actual Unity Editor workspaces. Cr
 
 [Website](https://y2kbeatzz-dot.github.io/Nevermore/) · [Interactive panel preview](https://y2kbeatzz-dot.github.io/Nevermore/#preview) · [Try Winter Eclipse](https://y2kbeatzz-dot.github.io/Nevermore/?theme=winter#preview) · [Releases](https://github.com/y2kbeatzz-dot/Nevermore/releases)
 
+## 0.8.3 — Finish a pending avatar
+
+Keep the blueprint attached. Save your scene and check Content Manager first. In **Publish**, select the same avatar and platform, click **Check upload status**, and select a thumbnail if prompted. When VRChat reports **Pending**, review the rights checkbox and choose **Repair pending upload**.
+
+After confirmation, Raven builds the current scene avatar, checks the bundle size, verifies the staged files and sends them once using the SDK's bundle upload method. It polls the record for confirmation without resending. If the installed SDK lacks a compatible transfer method or cannot confirm the platform, use the official Builder and Content Manager to check the same ID. A 100% progress message alone does not confirm publication.
+
 ## 0.8.1 — On-demand builder
 
 When the account is signed in, **Ready on demand** means Raven can start the VRChat builder as needed. A temporary panel can appear during sign-in, builds and publishing. Raven closes panels it opens for these actions and leaves existing panels alone. The official VRChat packages must remain installed.
 
-After an upload error, check the platform in Content Manager and keep the blueprint ID. **Publish → Check upload status** verifies the linked record. For a pending record, choose the thumbnail again if prompted. Use **Prepare separate upload** to build locally and run the SDK size checks. Review your rights and choose **Review and send verified file** only if the intended platform build is missing. Rebuild after scene changes. Both paths depend on VRChat’s transfer service and SDK support. No automatic retries.
+After an upload error, check the platform in Content Manager and keep the blueprint ID. **Publish → Check upload status** verifies the linked record. For a pending record, follow the recovery instructions above. For completed records, use **Prepare separate upload** to build locally and run the SDK size checks. Review your rights and choose **Review and send verified file** only if the intended platform build is missing. Rebuild after scene changes. Both paths depend on VRChat’s transfer service and SDK support. No automatic retries.
 
 ## 0.8.0 — Standalone Raven SDK
 

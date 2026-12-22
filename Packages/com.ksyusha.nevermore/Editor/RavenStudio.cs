@@ -139,7 +139,13 @@ namespace Nevermore
                 if (!EditorUtility.DisplayDialog(prepared ? "Send verified file?" : "Retry verified bundle?", display + " · " + failedPlatform + "\n" +
                     RavenPublisher.Summary(data) + "\n" + failedId + "\nThis sends the previous build. Later scene edits are excluded. Confirm you checked Content Manager first.",
                     prepared ? "Send build" : "Retry transfer","Cancel")) { status = "Retry canceled."; return; }
-                if (failedFirst) path = StageThumbnail(preview);
+                if (failedFirst)
+                {
+                    path = StageThumbnail(preview);
+                    Application.logMessageReceived += ObserveTransport;
+                    await SendPending(avatar,failedOwner,failedId,failedPlatform,failedBundle,failedDigest,path);
+                    return;
+                }
                 status = "Sending verified file…";
                 Application.logMessageReceived += ObserveTransport;
                 sent = true;

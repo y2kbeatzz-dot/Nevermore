@@ -495,7 +495,7 @@ namespace Nevermore
             var reason = RavenSDK.CheckTarget(avatar);
             var line = Row(25);
             Caption(line,create ? "New avatar" : resume ? "Finish upload" : "Linked avatar",Paper,14,true);
-            Caption(line,create ? "PRIVATE" : "UPDATE",accent,10,true,TextAnchor.MiddleRight);
+            Caption(line,create ? "PRIVATE" : resume ? "PENDING" : "UPDATE",accent,10,true,TextAnchor.MiddleRight);
             if (create) NewListing();
             else
             {
@@ -504,18 +504,21 @@ namespace Nevermore
                     if (ActionRow(checkingRecord ? "Checking…" : "Check upload status")) InspectRecord(id);
                 if (resume)
                 {
-                    Note(preview ? "Draft thumbnail ready. The reserved ID will be reused." : "Select a thumbnail to finish the reserved avatar.");
+                    Note(preview ? "Thumbnail ready. Raven will rebuild for this reserved ID." : "Select a thumbnail to finish the reserved avatar.");
                     if (ActionRow(preview ? "Change thumbnail" : "Choose thumbnail")) ChooseImage();
                 }
-                using (new EditorGUI.DisabledScope(!Connected || checkingRecord || reason.Length > 0))
-                    if (ActionRow("Prepare separate upload")) PrepareTransfer();
-                Note("If normal upload failed, build a verified file first. Sending it requires another confirmation.");
+                if (!resume)
+                {
+                    using (new EditorGUI.DisabledScope(!Connected || checkingRecord || reason.Length > 0))
+                        if (ActionRow("Prepare separate upload")) PrepareTransfer();
+                    Note("Build locally before confirming a separate transfer.");
+                }
                 if (ActionRow("Copy blueprint ID")) EditorGUIUtility.systemCopyBuffer = id;
                 if (!resume) Note("Existing visibility, tags and thumbnail will be kept. Review them in the SDK first.");
             }
             GUILayout.Space(6);
             rights = Check("I have upload rights and reviewed the warnings.", rights);
-            if (failedTarget && failedTarget == avatar && id == failedId && failedOwner == session.AccountId &&
+            if (!resume && failedTarget && failedTarget == avatar && id == failedId && failedOwner == session.AccountId &&
                 platform == failedPlatform && System.IO.File.Exists(failedBundle))
             {
                 Note(prepared ? "Verified build ready. Later scene edits are excluded." : "Check Content Manager before resending the previous build. This skips rebuilding.");
@@ -530,7 +533,7 @@ namespace Nevermore
                 EditorApplication.isPlayingOrWillChangePlaymode || EditorApplication.isCompiling ||
                 (create && (!preview || string.IsNullOrWhiteSpace(titleText)))))
             {
-                bool send = ActionRow(create ? "Review private upload" : resume ? "Review unfinished upload" : "Review avatar update", true);
+                bool send = ActionRow(create ? "Review private upload" : resume ? "Repair pending upload" : "Review avatar update", true);
                 if (send)
                 {
                     GUI.FocusControl(null);
@@ -543,7 +546,7 @@ namespace Nevermore
                     };
                 }
             }
-            if (Connected) Note("Raven starts the builder automatically. Confirm the destination before publishing.");
+            if (Connected) Note(resume ? "Rebuild, verify and send once. Your blueprint stays attached." : "Raven starts the builder automatically. Confirm the destination before publishing.");
         }
 
         async void Upload()
@@ -624,6 +627,26 @@ namespace Nevermore
                     stage = "Thumbnail preparation";
                     path = StageThumbnail(preview);
                 }
+                if (resume)
+                {
+                    stage = "Building for the reserved ID";
+                    status = stage;
+                    if (!RavenPublisher.SupportsPendingTransfer(data))
+                        throw new InvalidOperationException("This SDK cannot send the thumbnail separately. Open the official Builder with this ID.");
+                    builtPath = await RavenSDK.Build(target,false,(sender,step) =>
+                    {
+                        status = Clean(step);
+                        if (this) Repaint();
+                    });
+                    RequireDestination(target,account,id,platform);
+                    stage = "Checking avatar size";
+                    CheckBundle(builtPath);
+                    var digest = Digest(builtPath);
+                    stage = "Preparing reserved upload";
+                    Application.logMessageReceived += ObserveTransport;
+                    await SendPending(target,account,id,platform,builtPath,digest,path);
+                    return;
+                }
                 stage = "SDK validation and build";
                 status = stage + "…";
                 Repaint();
@@ -649,7 +672,7 @@ namespace Nevermore
             {
                 Application.logMessageReceived -= ObserveTransport;
                 string outcome = "";
-                if (stage == "File transfer" || e.GetBaseException().Message.IndexOf("failed to upload file",StringComparison.OrdinalIgnoreCase) >= 0)
+                if (!resume && (stage == "File transfer" || e.GetBaseException().Message.IndexOf("failed to upload file",StringComparison.OrdinalIgnoreCase) >= 0))
                 {
                     stage = "File transfer";
                     RememberTransfer(target,transferOwner,builtPath,platform,creating || resume);
@@ -728,7 +751,7 @@ namespace Nevermore
         {
             ConnectionBar();
             if (failureDetail.Length > 0 && ActionRow("Copy last upload error"))
-                EditorGUIUtility.systemCopyBuffer = "Raven 0.8.1 · Unity " + Application.unityVersion + "\n" + failureDetail;
+                EditorGUIUtility.systemCopyBuffer = "Raven 0.8.3 · Unity " + Application.unityVersion + "\n" + failureDetail;
             if (page == 3) { WorldPage(); return; }
             if (page == 4) { ContentPage(); return; }
             if (avatarType == null) { Note("Open an Avatars project to use this tab."); return; }
