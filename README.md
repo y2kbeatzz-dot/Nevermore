@@ -4,6 +4,16 @@ Free, original Gothic / emo customization for actual Unity Editor workspaces. Cr
 
 [Website](https://y2kbeatzz-dot.github.io/Nevermore/) · [Interactive panel preview](https://y2kbeatzz-dot.github.io/Nevermore/#preview) · [Try Winter Eclipse](https://y2kbeatzz-dot.github.io/Nevermore/?theme=winter#preview) · [Releases](https://github.com/y2kbeatzz-dot/Nevermore/releases)
 
+## 0.5.0 — Raven
+
+**Nevermore SDK · Made by Ksyusha (Ксюша)**
+
+Open **Nevermore → SDK — Raven** or use **Raven SDK** on the dashboard. The window shares the VRChat SDK panel style. Select a scene avatar or its child and click **Use selection**. Scan before building and click individual findings to locate them. Counts include inactive mesh objects before build tools run. Android shader hints are name-based and cannot predict the final SDK rank.
+
+**Optional [d4rkAvatarOptimizer](https://github.com/d4rkc0d3r/d4rkAvatarOptimizer) by d4rkpl4y3r** stays separate. Copy the repository URL in Raven, add it in VCC or ALCOM and install a compatible version in the avatar project. Raven checks inactive children too. Adding the component changes the scene and supports Undo. Inspect Apply On Upload and test the result before publishing.
+
+On Windows with a Windows x64 target, open the official VRChat SDK panel and sign in before using local Build & Test. On macOS use the scan and optimizer controls, then open the SDK panel for supported build actions. Always confirm target and avatar in the official panel before uploading. Raven does not upload automatically.
+
 ## 0.4.0 — Midnight
 
 - In **Wallpaper Library**, click a dock on the layout map or drop a PNG, JPEG or GIF onto it. In two-column Project windows, select **Project folders** for a separate folder tree. The asset grid uses **Project**. Disable inheritance to edit a specific panel manually.

@@ -155,6 +155,7 @@ namespace Nevermore {
    }
    using(new EditorGUILayout.HorizontalScope()){
     if(GUILayout.Button("VRChat SDK wallpaper")){panelIndex=Array.IndexOf(Workspace.Panels,"VRChat SDK");Go(5);}
+    if(GUILayout.Button("Raven SDK"))RavenWindow.Open();
     if(GUILayout.Button("Creator tools"))MidnightTools.Open();
     if(GUILayout.Button("Theme gallery"))Application.OpenURL("https://y2kbeatzz-dot.github.io/Nevermore/#gallery");
    }
