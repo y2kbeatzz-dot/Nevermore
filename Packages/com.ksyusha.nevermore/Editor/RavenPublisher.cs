@@ -13,7 +13,7 @@ namespace Nevermore
     {
         const string Api = "VRC.SDKBase.Editor.Api.";
         static readonly Dictionary<string, Type> resolved = new Dictionary<string, Type>();
-        static Type Find(string name)
+        internal static Type Find(string name)
         {
             if (!resolved.TryGetValue(name, out var type))
                 resolved[name] = type = AppDomain.CurrentDomain.GetAssemblies()
@@ -69,19 +69,6 @@ namespace Nevermore
             return id;
         }
 
-        static object Builder(Type api)
-        {
-            var panel = UnityEditor.TypeCache.GetTypesDerivedFrom<UnityEditor.EditorWindow>()
-                .FirstOrDefault(t => t.Name == "VRCSdkControlPanel");
-            var get = panel?.GetMethods(BindingFlags.Public | BindingFlags.Static).FirstOrDefault(m =>
-                m.Name == "TryGetBuilder" && m.IsGenericMethodDefinition && m.GetGenericArguments().Length == 1 &&
-                m.GetParameters().Length == 1 && m.GetParameters()[0].IsOut);
-            var args = new object[1];
-            if (get == null || !(bool)get.MakeGenericMethod(api).Invoke(null, args) || args[0] == null)
-                throw new InvalidOperationException("Open the VRChat SDK panel, sign in and leave it open. Then retry.");
-            return args[0];
-        }
-
         internal static async Task<object> Existing(string id, string account, CancellationToken token)
         {
             var get = Require(Api + "VRCApi").GetMethods(BindingFlags.Public | BindingFlags.Static)
@@ -101,6 +88,12 @@ namespace Nevermore
             return data;
         }
 
+        internal static bool Pending(object data)
+        {
+            try { return Read(data, "PendingUpload") is bool pending && pending; }
+            catch (MissingMemberException) { return false; }
+        }
+
         internal static string Summary(object data) =>
             (string)Read(data, "Name") + "  ·  " + (string)Read(data, "ReleaseStatus");
 
@@ -114,19 +107,26 @@ namespace Nevermore
             return data;
         }
 
-        internal static async Task Send(GameObject target, object data, string path, CancellationToken token,
-            EventHandler<(string, float)> progress)
+        internal static MethodInfo UploadMethod(Type api)
         {
-            var api = Require("VRC.SDK3A.Editor.IVRCSdkAvatarBuilderApi");
-            var builder = Builder(api);
+            var record = Require(Api + "VRCAvatar");
             var types = new[] { api }.Concat(api.GetInterfaces()).ToArray();
-            var method = types.SelectMany(t => t.GetMethods()).FirstOrDefault(m =>
+            return types.SelectMany(t => t.GetMethods()).FirstOrDefault(m =>
             {
                 var p = m.GetParameters();
                 return m.Name == "BuildAndUpload" && typeof(Task).IsAssignableFrom(m.ReturnType) &&
-                    p.Length >= 3 && p[0].ParameterType == typeof(GameObject) && p[1].ParameterType == data.GetType() &&
+                    p.Length >= 3 && p[0].ParameterType == typeof(GameObject) && p[1].ParameterType == record &&
                     p[2].ParameterType == typeof(string) && p.Skip(3).All(x => x.IsOptional || x.ParameterType == typeof(CancellationToken));
             });
+        }
+
+        internal static async Task Send(GameObject target, object data, string path, CancellationToken token,
+            EventHandler<(string, float)> progress, EventHandler<string> buildProgress, EventHandler<string> error)
+        {
+            var api = Require("VRC.SDK3A.Editor.IVRCSdkAvatarBuilderApi");
+            var builder = RavenSDK.Builder();
+            var types = new[] { api }.Concat(api.GetInterfaces()).ToArray();
+            var method = UploadMethod(api);
             if (method == null) throw new MissingMethodException("Unsupported BuildAndUpload signature. Use the official SDK panel.");
             var args = method.GetParameters().Select(p => p.ParameterType == typeof(CancellationToken) ?
                 (object)token : Type.Missing).ToArray();
@@ -135,9 +135,25 @@ namespace Nevermore
             args[2] = path;
             var evt = types.SelectMany(t => t.GetEvents()).FirstOrDefault(e =>
                 e.Name == "OnSdkUploadProgress" && e.EventHandlerType == progress.GetType());
-            evt?.AddEventHandler(builder, progress);
-            try { await (Task)method.Invoke(builder, args); }
-            finally { evt?.RemoveEventHandler(builder, progress); }
+            var events = types.SelectMany(t => t.GetEvents()).Where(e => e.EventHandlerType == typeof(EventHandler<string>)).ToArray();
+            var build = events.FirstOrDefault(e => e.Name == "OnSdkBuildProgress");
+            var failed = events.FirstOrDefault(e => e.Name == "OnSdkUploadError");
+            var invalid = events.FirstOrDefault(e => e.Name == "OnSdkBuildError");
+            try
+            {
+                evt?.AddEventHandler(builder, progress);
+                build?.AddEventHandler(builder, buildProgress);
+                invalid?.AddEventHandler(builder, error);
+                failed?.AddEventHandler(builder, error);
+                await (Task)method.Invoke(builder, args);
+            }
+            finally
+            {
+                evt?.RemoveEventHandler(builder, progress);
+                build?.RemoveEventHandler(builder, buildProgress);
+                failed?.RemoveEventHandler(builder, error);
+                invalid?.RemoveEventHandler(builder, error);
+            }
         }
     }
 }

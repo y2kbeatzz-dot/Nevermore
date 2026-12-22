@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.7.0 — Raven SDK
+
+- Added Raven SDK menu, public editor API, connection status and guided VRChat sign-in.
+- Added local builds for owned linked avatars and build progress. Check for duplicate descriptors before publishing.
+- Preserve the draft when the SDK assigns an ID, check for pending uploads, stage thumbnail copies as PNG, and surface SDK error details. No automatic retry.
+
 ## 0.6.1 — Raven dock redesign
 
 - Load the banner directly from the packaged JPEG with an imported texture fallback. Keep the name and creator credit as live text.

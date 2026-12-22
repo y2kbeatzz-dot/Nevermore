@@ -1,8 +1,6 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using System.Reflection;
-using System.Threading.Tasks;
 using UnityEditor;
 using UnityEngine;
 
@@ -35,6 +33,8 @@ namespace Nevermore
         void OnEnable()
         {
             wantsMouseMove = true;
+            EditorApplication.update += Poll;
+            EditorApplication.delayCall += FirstProbe;
             LoadArt();
             avatarType = ComponentType(Descriptor);
             optimizerType = ComponentType("d4rkAvatarOptimizer");
@@ -46,6 +46,9 @@ namespace Nevermore
 
         void OnDisable()
         {
+            EditorApplication.update -= Poll;
+            EditorApplication.delayCall -= FirstProbe;
+            connecting = false;
             ClearImage();
             if (bannerOwned && banner) DestroyImmediate(banner);
             banner = null;
@@ -56,18 +59,12 @@ namespace Nevermore
             EditorApplication.hierarchyChanged -= Refresh;
         }
 
-        GameObject Root(GameObject obj)
-        {
-            if (!obj || avatarType == null || EditorUtility.IsPersistent(obj) ||
-                !obj.scene.IsValid() || !obj.scene.isLoaded ||
-                UnityEditor.SceneManagement.EditorSceneManager.IsPreviewScene(obj.scene)) return null;
-            for (var t = obj.transform; t; t = t.parent)
-                if (t.GetComponent(avatarType)) return t.gameObject;
-            return null;
-        }
+        void FirstProbe() { if (this) Probe(); }
+        GameObject Root(GameObject obj) => RavenSDK.AvatarRoot(obj);
 
         void Pick(GameObject obj)
         {
+            bundlePath = null;
             avatar = Root(obj);
             status = obj && !avatar ? "Select a scene avatar or one of its children." : "";
             Refresh();
@@ -369,14 +366,98 @@ namespace Nevermore
             catch (Exception ex) { if (temp) DestroyImmediate(temp); status = ex.Message; }
         }
 
+        string pendingId, pendingOwner;
+        bool checkingRecord;
+        string failureDetail = "";
+
+        async void InspectRecord(string id)
+        {
+            if (checkingRecord || testing || publishing) return;
+            checkingRecord = true;
+            var target = avatar;
+            status = "Checking linked record…";
+            try
+            {
+                var owner = RavenPublisher.Account(out _);
+                var record = await RavenPublisher.Existing(id, owner, System.Threading.CancellationToken.None);
+                if (!this || !target || avatar != target || id != RavenPublisher.Blueprint(target) ||
+                    RavenPublisher.Account(out _) != owner) return;
+                rights = false;
+                pendingId = RavenPublisher.Pending(record) ? id : null;
+                pendingOwner = owner;
+                status = pendingId != null ? "Unfinished upload. Choose a thumbnail and review again." :
+                    "Linked record found · " + RavenPublisher.Summary(record) + ". Check Content Manager before replacing it.";
+            }
+            catch (Exception ex) { status = "Could not verify the record. " + Clean(ex.GetBaseException().Message); }
+            finally { checkingRecord = false; if (this) Repaint(); }
+        }
+
+        static string Clean(string value)
+        {
+            var text = System.Text.RegularExpressions.Regex.Replace(value ?? "", @"(?i)https?://\S+", "[URL]");
+            text = System.Text.RegularExpressions.Regex.Replace(text, @"(?i)(authorization|cookie|token|signature|password)\s*[:=].*", "[private]");
+            return text.Length > 320 ? text.Substring(0,320) + "…" : text;
+        }
+
+        static string Explain(Exception ex, string sdkError, string stage)
+        {
+            var lines = new List<string>();
+            if (!string.IsNullOrWhiteSpace(sdkError)) lines.Add(Clean(sdkError));
+            for (var err = ex; err != null && lines.Count < 4; err = err.InnerException)
+            {
+                var line = Clean(err.Message);
+                if (!string.IsNullOrWhiteSpace(line) && !lines.Contains(line)) lines.Add(line);
+            }
+            return stage + " · " + string.Join(" / ",lines);
+        }
+
+        // Use the exact pixels shown in the preview even when the original file moves.
+        static string StageThumbnail(Texture2D source)
+        {
+            if (!source) throw new InvalidOperationException("Choose a thumbnail.");
+            float scale = Mathf.Min(1f, 800f / source.width, 600f / source.height);
+            int w = Mathf.Max(1, Mathf.RoundToInt(source.width * scale));
+            int h = Mathf.Max(1, Mathf.RoundToInt(source.height * scale));
+            var previous = RenderTexture.active;
+            var rt = RenderTexture.GetTemporary(w,h,0,RenderTextureFormat.ARGB32,RenderTextureReadWrite.sRGB);
+            Texture2D copy = null;
+            try
+            {
+                Graphics.Blit(source,rt);
+                RenderTexture.active = rt;
+                copy = new Texture2D(w,h,TextureFormat.RGBA32,false);
+                copy.ReadPixels(new Rect(0,0,w,h),0,0);
+                copy.Apply();
+                var bytes = copy.EncodeToPNG();
+                if (bytes == null || bytes.Length == 0) throw new InvalidOperationException("Could not encode thumbnail.");
+                string file = System.IO.Path.Combine(Application.temporaryCachePath, "raven-" + Guid.NewGuid().ToString("N") + ".png");
+                System.IO.File.WriteAllBytes(file,bytes);
+                return file;
+            }
+            finally
+            {
+                RenderTexture.active = previous;
+                RenderTexture.ReleaseTemporary(rt);
+                if (copy) DestroyImmediate(copy);
+            }
+        }
+
         void PublishPage()
         {
             string id;
             try { id = RavenPublisher.Blueprint(avatar); }
             catch (Exception ex) { EditorGUILayout.HelpBox(ex.Message, MessageType.Error); return; }
-            if (draftTarget != avatar || draftId != id)
+            if (draftTarget == avatar && draftId != id)
+            {
+                // A failed first transfer may leave a reserved ID. Keep the draft until verification.
+                draftId = id;
+                pendingId = null;
+                rights = false;
+            }
+            if (draftTarget != avatar)
             {
                 expanded = false;
+                pendingId = null;
                 draftTarget = avatar;
                 draftId = id;
                 titleText = avatar.name;
@@ -386,41 +467,37 @@ namespace Nevermore
                 rights = false;
             }
             bool create = id.Length == 0;
+            bool resume = !create && id == pendingId && pendingOwner == session.AccountId;
             var platform = EditorUserBuildSettings.activeBuildTarget;
-            bool supported = platform == BuildTarget.Android || platform == BuildTarget.StandaloneWindows64 || platform == BuildTarget.iOS;
-            string login;
-            bool signedIn = false;
-            try { RavenPublisher.Account(out login); signedIn = true; }
-            catch (Exception e) { login = e.Message; }
-            var accountRow = Row(29);
-            Fill(new Rect(accountRow.x,accountRow.center.y-3,6,6),signedIn ? new Color(.5f,.91f,.72f) : new Color(1,.72f,.43f),3);
-            Caption(new Rect(accountRow.x+12,accountRow.y,accountRow.width-117,29),
-                signedIn ? login : "Sign in to VRChat",Paper,12,true);
-            if (Press(new Rect(accountRow.xMax-98,accountRow.y,98,27),signedIn ? "SDK panel" : "Open SDK")) OpenSdk();
-            if (!signedIn && !login.StartsWith("Sign in",StringComparison.Ordinal)) Note(login);
-            GUILayout.Space(6);
+            var reason = RavenSDK.CheckTarget(avatar);
             var line = Row(25);
-            Caption(line,create ? "New avatar" : "Linked avatar",Paper,14,true);
+            Caption(line,create ? "New avatar" : resume ? "Finish upload" : "Linked avatar",Paper,14,true);
             Caption(line,create ? "PRIVATE" : "UPDATE",accent,10,true,TextAnchor.MiddleRight);
             if (create) NewListing();
             else
             {
                 Note(id);
+                using (new EditorGUI.DisabledScope(!session.Ready || checkingRecord))
+                    if (ActionRow(checkingRecord ? "Checking…" : "Check upload status")) InspectRecord(id);
+                if (resume)
+                {
+                    Note(preview ? "Draft thumbnail ready. The reserved ID will be reused." : "Select a thumbnail to finish the reserved avatar.");
+                    if (ActionRow(preview ? "Change thumbnail" : "Choose thumbnail")) ChooseImage();
+                }
                 if (ActionRow("Copy blueprint ID")) EditorGUIUtility.systemCopyBuffer = id;
-                Note("Existing visibility, tags and thumbnail will be kept. Review them in the SDK first.");
+                if (!resume) Note("Existing visibility, tags and thumbnail will be kept. Review them in the SDK first.");
             }
             GUILayout.Space(6);
             rights = Check("I have upload rights and reviewed the warnings.", rights);
-            if (!supported) Note("Switch to Android, Windows x64 or iOS in Build Settings.");
-            else if (!avatar.activeInHierarchy) Note("Enable the avatar before building.");
+            if (reason.Length > 0) Note(reason);
             else if (create && (!preview || string.IsNullOrWhiteSpace(titleText)))
                 Note(!preview && string.IsNullOrWhiteSpace(titleText) ? "Add a name and thumbnail." :
                     !preview ? "Choose a thumbnail to continue." : "Enter an avatar name.");
-            using (new EditorGUI.DisabledScope(!rights || !signedIn || !supported || !avatar.activeInHierarchy ||
+            using (new EditorGUI.DisabledScope(!rights || checkingRecord || (resume && !preview) || !session.Ready || reason.Length > 0 ||
                 EditorApplication.isPlayingOrWillChangePlaymode || EditorApplication.isCompiling ||
                 (create && (!preview || string.IsNullOrWhiteSpace(titleText)))))
             {
-                bool send = ActionRow(create ? "Review private upload" : "Review avatar update", true);
+                bool send = ActionRow(create ? "Review private upload" : resume ? "Review unfinished upload" : "Review avatar update", true);
                 if (send)
                 {
                     GUI.FocusControl(null);
@@ -433,70 +510,117 @@ namespace Nevermore
                     };
                 }
             }
-            Note("Keep the SDK panel open. You’ll confirm before uploading.");
+            if (session.Ready) Note("Review the destination before confirming. Keep the SDK panel open.");
         }
 
         async void Upload()
         {
-            if (!this || publishing || testing || !rights || !avatar || avatar != draftTarget ||
+            if (!this || publishing || testing || checkingRecord || !rights || !avatar || avatar != draftTarget ||
                 Root(avatar) != avatar || !avatar.activeInHierarchy || EditorApplication.isPlayingOrWillChangePlaymode) return;
             var target = avatar;
             var platform = EditorUserBuildSettings.activeBuildTarget;
             if (platform != BuildTarget.Android && platform != BuildTarget.StandaloneWindows64 && platform != BuildTarget.iOS) return;
             var id = draftId;
             var creating = string.IsNullOrEmpty(id);
-            var path = creating ? imagePath : null;
+            string path = null, sdkError = "", stage = "Account and blueprint";
+            failureDetail = "";
+            bool resume = false;
             publishing = true;
             fraction = 0;
             rights = false;
             status = "Checking account and blueprint…";
             try
             {
+                var reason = RavenSDK.CheckTarget(target);
+                if (reason.Length != 0) throw new InvalidOperationException(reason);
+                var current = RavenSDK.GetConnection();
+                if (!current.Ready || current.AccountId != session.AccountId) throw new Exception("Reconnect VRChat and review again.");
                 var account = RavenPublisher.Account(out var display);
                 if (RavenPublisher.Blueprint(target) != id) throw new Exception("Blueprint changed. Review the target again.");
                 object data;
                 if (creating)
                 {
-                    if (!preview || !System.IO.File.Exists(path) || string.IsNullOrWhiteSpace(titleText))
+                    if (!preview || string.IsNullOrWhiteSpace(titleText))
                         throw new Exception("Check the name and thumbnail.");
                     data = RavenPublisher.Draft(titleText.Trim(), details, warningKeys.Where((key,i) => warnings[i]).ToList());
                 }
-                else data = await RavenPublisher.Existing(id, account, System.Threading.CancellationToken.None);
+                else
+                {
+                    data = await RavenPublisher.Existing(id, account, System.Threading.CancellationToken.None);
+                    resume = RavenPublisher.Pending(data);
+                    if (resume && (pendingId != id || pendingOwner != account || !preview))
+                    {
+                        pendingId = id;
+                        pendingOwner = account;
+                        status = "This ID is reserved. Review the thumbnail before finishing the upload.";
+                        return;
+                    }
+                    if (!resume && pendingId == id)
+                    {
+                        pendingId = null;
+                        status = "This upload is no longer pending. Check Content Manager before updating.";
+                        return;
+                    }
+                }
                 if (!this || !target || avatar != target) return;
                 if (platform != EditorUserBuildSettings.activeBuildTarget || account != RavenPublisher.Account(out _))
                     throw new Exception("Platform or account changed. Review again.");
                 var summary = RavenPublisher.Summary(data);
                 var message = display + "  /  " + platform + "\nScene object: " + target.name + "\n" + summary +
-                    (creating ? "\nNew private avatar\nThumbnail: " + System.IO.Path.GetFileName(path) :
+                    (creating ? "\nNew private avatar\nThumbnail: " + System.IO.Path.GetFileName(imagePath) :
+                    resume ? "\nFinish reserved avatar " + id + "\nThumbnail: " + System.IO.Path.GetFileName(imagePath) :
                     "\nReplace this platform build for\n" + id + "\nListing details will be retained.");
-                if (!EditorUtility.DisplayDialog("Confirm VRChat upload", message, creating ? "Build & upload" : "Build & replace", "Cancel"))
+                if (!EditorUtility.DisplayDialog("Confirm VRChat upload", message, creating || resume ? "Build & upload" : "Build & replace", "Cancel"))
                 { status = "Upload canceled."; return; }
                 if (!target || avatar != target || !target.activeInHierarchy || Root(target) != target ||
                     EditorApplication.isPlayingOrWillChangePlaymode || EditorApplication.isCompiling ||
                     platform != EditorUserBuildSettings.activeBuildTarget || RavenPublisher.Blueprint(target) != id ||
                     account != RavenPublisher.Account(out _))
                     throw new Exception("Account, scene or target changed. Review again.");
-                status = "SDK validation and build…";
+                if (creating || resume)
+                {
+                    stage = "Thumbnail preparation";
+                    path = StageThumbnail(preview);
+                }
+                stage = "SDK validation and build";
+                status = stage + "…";
                 Repaint();
                 await RavenPublisher.Send(target, data, path, System.Threading.CancellationToken.None, (sender, update) =>
                 {
+                    stage = "File transfer";
                     fraction = Mathf.Clamp01(update.Item2 > 1 ? update.Item2 / 100f : update.Item2);
-                    status = update.Item1 ?? "Uploading…";
+                    status = Clean(update.Item1 ?? "Uploading…");
                     if (this) Repaint();
-                });
+                }, (sender, messageText) =>
+                {
+                    status = Clean(messageText);
+                    if (this) Repaint();
+                }, (sender, error) => sdkError = Clean(error));
+                if (!string.IsNullOrWhiteSpace(sdkError)) throw new Exception(sdkError);
+                pendingId = null;
                 lastUpload = DateTime.Now.ToShortTimeString() + "   ·   " + summary + "   ·   " + platform;
                 status = "SDK upload completed. Save the scene to retain the blueprint ID.";
             }
             catch (Exception e)
             {
-                status = "Upload not confirmed. " + e.GetBaseException().Message + " Check the SDK panel before retrying.";
+                failureDetail = Explain(e, sdkError, stage);
+                status = "Upload not confirmed. " + failureDetail + "\nCheck upload status or VRChat Content Manager before retrying. Keep the blueprint ID.";
             }
-            finally { publishing = false; if (this) Repaint(); }
+            finally
+            {
+                if (path != null)
+                {
+                    try { System.IO.File.Delete(path); }
+                    catch (Exception) { Debug.LogWarning("Raven could not remove the temporary thumbnail."); }
+                }
+                publishing = false;
+                if (this) Repaint();
+            }
         }
 
         void OpenSdk()
         {
-            if (!EditorApplication.ExecuteMenuItem("VRChat SDK/Show Control Panel"))
+            if (!RavenSDK.OpenPanel())
                 status = "Open the control panel from VRChat SDK or check the SDK installation.";
         }
 
@@ -538,11 +662,10 @@ namespace Nevermore
 
         void DrawPage()
         {
-            if (avatarType == null)
-            {
-                Note("Install VRChat SDK – Avatars for avatar tools. For worlds, use the SDK panel below.");
-                return;
-            }
+            ConnectionBar();
+            if (failureDetail.Length > 0 && ActionRow("Copy last upload error"))
+                EditorGUIUtility.systemCopyBuffer = "Raven 0.7.0 · Unity " + Application.unityVersion + "\n" + failureDetail;
+            if (avatarType == null) return;
             SourceRow();
             if (lastUpload.Length > 0) Note("Last upload   " + lastUpload);
             if (!avatar || Root(avatar) != avatar)
@@ -575,10 +698,14 @@ namespace Nevermore
             Note(report.Length > 0 ? report : "Includes inactive objects, meshes, materials, PhysBones and contacts.");
             foreach (var issue in issues)
                 if (issue.obj && ActionRow(issue.label + "  /  " + issue.obj.name)) Locate(issue.obj);
-            using (new EditorGUI.DisabledScope(EditorApplication.isPlayingOrWillChangePlaymode ||
+            using (new EditorGUI.DisabledScope(!session.Ready || EditorApplication.isPlayingOrWillChangePlaymode ||
+                !avatar.activeInHierarchy))
+                if (ActionRow("Build linked avatar without upload")) RunBuild(false);
+            if (System.IO.File.Exists(bundlePath) && ActionRow("Show local bundle")) EditorUtility.RevealInFinder(bundlePath);
+            using (new EditorGUI.DisabledScope(!session.Ready || EditorApplication.isPlayingOrWillChangePlaymode ||
                 !avatar.activeInHierarchy || Application.platform != RuntimePlatform.WindowsEditor ||
                 EditorUserBuildSettings.activeBuildTarget != BuildTarget.StandaloneWindows64))
-                if (ActionRow(testing ? "Testing…" : "Build & Test locally")) TestAvatar();
+                if (ActionRow(testing ? "Testing…" : "Build & Test locally")) RunBuild(true);
             Note("Local testing requires Windows with the Windows x64 target.");
         }
 
@@ -651,39 +778,129 @@ namespace Nevermore
                 $"{issues.Count} review items. Snapshot before optimization. Rescan after edits. SDK checks determine compatibility.";
         }
 
-        // Resolve only the public SDK API so projects without the Avatars package can load Nevermore.
-        async void TestAvatar()
+        RavenSDK.Connection session;
+        bool connecting;
+        double nextProbe, deadline;
+        string bundlePath;
+        BuildTarget observedTarget;
+
+        internal void BeginConnect()
         {
-            if (testing || publishing) return;
-            testing = true;
+            if (publishing || testing) return;
+            Probe();
+            if (session.Ready) { Focus(); return; }
+            status = "";
+            connecting = true;
+            deadline = EditorApplication.timeSinceStartup + 180;
+            EditorApplication.delayCall += () =>
+            {
+                if (!this || !connecting) return;
+                if (!RavenSDK.OpenPanel())
+                {
+                    connecting = false;
+                    status = "Could not open VRChat SDK. Check the installed Avatars package.";
+                    Repaint();
+                }
+            };
+        }
+
+        void Poll()
+        {
+            if (publishing || testing || EditorApplication.isCompiling || EditorApplication.timeSinceStartup < nextProbe) return;
+            nextProbe = EditorApplication.timeSinceStartup + (connecting ? .5 : 2);
+            Probe();
+        }
+
+        void Probe()
+        {
+            var before = session;
+            session = RavenSDK.GetConnection();
+            var platform = EditorUserBuildSettings.activeBuildTarget;
+            bool changed = before.Status != session.Status || before.AccountId != session.AccountId ||
+                before.DisplayName != session.DisplayName || before.Detail != session.Detail || platform != observedTarget;
+            if (changed) { rights = false; observedTarget = platform; Repaint(); }
+            if (!connecting) return;
+            if (session.Ready)
+            {
+                connecting = false;
+                status = "";
+                Focus();
+                Repaint();
+            }
+            else if (EditorApplication.timeSinceStartup >= deadline)
+            {
+                connecting = false;
+                status = "Still disconnected. Complete sign-in and open Builder in the VRChat SDK panel.";
+                Repaint();
+            }
+        }
+
+        void ConnectionBar()
+        {
+            var r = Row(39);
+            Fill(r, Surface, 8);
+            var color = session.Ready ? new Color(.5f,.91f,.72f) : new Color(1,.72f,.43f);
+            Fill(new Rect(r.x+10,r.center.y-4,8,8),color,4);
+            var line = new Rect(r.x+26,r.y+3,r.width-132,17);
+            Caption(line,string.IsNullOrEmpty(session.DisplayName) ? "VRChat" : session.DisplayName,Paper,12,true);
+            line.y += 15;
+            Caption(line,session.Ready ? "Builder ready" : connecting ? "Waiting for VRChat" :
+                session.Status == RavenSDK.State.SignedOut ? "Signed out" :
+                session.Status == RavenSDK.State.PanelClosed ? "Builder disconnected" : "Setup needed",color,10);
+            string action = session.Ready ? "SDK panel" : connecting ? "Stop waiting" :
+                session.Status == RavenSDK.State.Missing ? "Setup guide" : "Connect";
+            if (Press(new Rect(r.xMax-98,r.y+6,92,27),action))
+            {
+                if (session.Ready) OpenSdk();
+                else if (connecting) connecting = false;
+                else if (session.Status == RavenSDK.State.Missing) Application.OpenURL("https://creators.vrchat.com/sdk/");
+                else BeginConnect();
+            }
+            if (!session.Ready)
+                Note(connecting ? "Finish sign-in and two-factor verification in VRChat. Raven returns when the builder is ready." : session.Detail);
+        }
+
+        async void RunBuild(bool test)
+        {
+            if (!this || testing || publishing || checkingRecord || !avatar) return;
             var target = avatar;
+            var platform = EditorUserBuildSettings.activeBuildTarget;
+            testing = true;
+            bundlePath = null;
             try
             {
-                var panel = TypeCache.GetTypesDerivedFrom<EditorWindow>().FirstOrDefault(t => t.Name == "VRCSdkControlPanel");
-                var get = panel?.GetMethods(BindingFlags.Static | BindingFlags.Public)
-                    .FirstOrDefault(m => m.Name == "TryGetBuilder" && m.IsGenericMethodDefinition &&
-                        m.GetGenericArguments().Length == 1 && m.GetParameters().Length == 1 && m.GetParameters()[0].IsOut);
-                var api = AppDomain.CurrentDomain.GetAssemblies()
-                    .Select(a => a.GetType("VRC.SDK3A.Editor.IVRCSdkAvatarBuilderApi")).FirstOrDefault(t => t != null);
-                if (get == null || api == null) { status = "Use Build & Test in your installed SDK panel."; return; }
-                var args = new object[] { null };
-                if (!(bool)get.MakeGenericMethod(api).Invoke(null, args))
+                var reason = RavenSDK.CheckTarget(target);
+                if (reason.Length != 0) throw new InvalidOperationException(reason);
+                if (!RavenSDK.GetConnection().Ready) throw new InvalidOperationException("Connect VRChat first.");
+                var blueprint = RavenPublisher.Blueprint(target);
+                if (!test)
                 {
-                    status = "Open the SDK panel and sign in, then try again.";
-                    return;
+                    if (string.IsNullOrEmpty(blueprint)) throw new InvalidOperationException("Build only requires an existing blueprint. Use Publish for a new avatar.");
+                    status = "Checking blueprint ownership…";
+                    var owner = RavenPublisher.Account(out _);
+                    await RavenPublisher.Existing(blueprint, owner, System.Threading.CancellationToken.None);
+                    if (!this || !target || target != avatar || RavenPublisher.Blueprint(target) != blueprint ||
+                        platform != EditorUserBuildSettings.activeBuildTarget || RavenPublisher.Account(out _) != owner)
+                        throw new InvalidOperationException("Account or target changed. Review and try again.");
                 }
-                var build = api.GetMethods().FirstOrDefault(m => m.Name == "BuildAndTest" &&
-                    typeof(Task).IsAssignableFrom(m.ReturnType) && m.GetParameters().Length > 0 &&
-                    m.GetParameters()[0].ParameterType == typeof(GameObject) && m.GetParameters().Skip(1).All(p => p.IsOptional));
-                if (build == null) { status = "Use Build & Test in your installed SDK panel."; return; }
-                var inputs = build.GetParameters().Select(p => (object)Type.Missing).ToArray();
-                inputs[0] = target;
-                status = "Building " + target.name + " for local testing…";
-                await (Task)build.Invoke(args[0], inputs);
-                status = "Local test build completed.";
+                status = "Building " + target.name + "…";
+                var path = await RavenSDK.Build(target, test, (sender,message) =>
+                {
+                    status = message;
+                    if (this) Repaint();
+                });
+                if (test) status = "Local test build completed.";
+                else
+                {
+                    if (!System.IO.File.Exists(path)) throw new InvalidOperationException("SDK returned no local bundle. Check Console.");
+                    bundlePath = path;
+                    var size = new System.IO.FileInfo(path).Length / 1048576d;
+                    status = $"Local build · {target.name} · {platform} · {size:F2} MiB. No upload.";
+                }
             }
-            catch (Exception ex) { status = "Test failed · " + ex.GetBaseException().Message; }
+            catch (Exception ex) { status = "Build failed · " + ex.GetBaseException().Message; }
             finally { testing = false; if (this) Repaint(); }
         }
+
     }
 }

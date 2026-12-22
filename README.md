@@ -4,18 +4,47 @@ Free, original Gothic / emo customization for actual Unity Editor workspaces. Cr
 
 [Website](https://y2kbeatzz-dot.github.io/Nevermore/) · [Interactive panel preview](https://y2kbeatzz-dot.github.io/Nevermore/#preview) · [Try Winter Eclipse](https://y2kbeatzz-dot.github.io/Nevermore/?theme=winter#preview) · [Releases](https://github.com/y2kbeatzz-dot/Nevermore/releases)
 
-## 0.6.0 — Raven Publisher
+## 0.7.0 — Raven SDK
 
 ![Moonlit Raven](Packages/com.ksyusha.nevermore/Editor/RavenBanner.jpg)
 
 **Nevermore SDK · Raven · Made by Ksyusha (Ксюша)**
 
-Open **Nevermore → SDK — Raven** in an Avatars project. Sign in via **VRChat SDK panel**, leave it open and return to Raven. Select a scene avatar and check Unity’s active build target. **Checks** scans the source hierarchy. **Optimizer** manages optional d4rkAvatarOptimizer setup.
+Open **Raven SDK → Avatar Studio** or **Nevermore → SDK — Raven**. Click **Connect**. Complete sign-in and two-factor verification in the official VRChat SDK panel if prompted. Keep the panel open. Raven checks for both a session and an available avatar builder and returns to the studio when ready. It does not store credentials. Select a scene avatar and check Unity’s active build target. **Checks** scans the source hierarchy. **Optimizer** manages optional d4rkAvatarOptimizer setup.
 
 - **Publish a new avatar** with a name, description, PNG or JPEG thumbnail and applicable warnings. First uploads are private.
 - **Update a linked avatar** after verifying ownership. Raven passes the current listing data and blueprint to the SDK. Review existing warnings and edit metadata in the official SDK before updating. Updating a public avatar retains public visibility.
 - Review the account, platform and destination in the confirmation dialog. The VRChat SDK performs validation, build and upload. Save the scene after success. If the outcome is unclear, verify the remote listing and Pipeline Manager before retrying.
 - The official SDK handles sign-in and world uploads. The avatar publisher requires compatible public SDK methods. Local Build & Test requires Windows.
+
+### Checking a failed upload
+
+Use **Check upload status** on a linked avatar to look up its record. If VRChat reports a pending upload, review the reserved ID and thumbnail. Otherwise check the platform in Content Manager before replacing a build. Leave the blueprint attached. A record alone does not confirm the latest build was published. For a new or pending avatar, Raven stages the preview as a PNG up to 800 × 600, preserving aspect ratio. Keep the draft open and review any error before retrying.
+
+**Checks → Build linked avatar without upload** builds an owned linked avatar for the active target, then shows the local bundle size. The SDK can contact VRChat to check ownership. This action does not publish. **Copy last upload error** copies the last stage and available error text. Review it for private information before sharing.
+
+### Editor scripting
+
+Reference the Nevermore.Editor assembly from an editor-only script. Call the public API on the Unity main thread. Uploads still require interactive review.
+
+```csharp
+using Nevermore;
+using UnityEditor;
+using UnityEngine;
+
+static class AvatarReview
+{
+    [MenuItem("Avatar Tools/Review in Raven")]
+    static void Review()
+    {
+        var root = RavenSDK.AvatarRoot(Selection.activeGameObject);
+        var issue = RavenSDK.CheckTarget(root);
+        if (issue.Length > 0) Debug.LogWarning(issue);
+        RavenSDK.Open();
+        if (!RavenSDK.GetConnection().Ready) RavenSDK.Connect();
+    }
+}
+```
 
 ## 0.5.0 — Raven
 
