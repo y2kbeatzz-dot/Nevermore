@@ -62,6 +62,7 @@ namespace Nevermore {
    if(custom==null){custom=d.globalStyle.Clone();custom.panel=name;custom.inherit=true;d.panels.Add(custom);}return custom;
   }
   internal static string WindowKind(Type type){
+   if(type==typeof(RavenWindow))return "VRChat SDK";
    switch(type.Name){case "SceneHierarchyWindow":return "Hierarchy";case "InspectorWindow":case "PropertyEditor":return "Inspector";case "ProjectBrowser":return "Project";case "ConsoleWindow":return "Console";case "SceneView":return "Scene";case "GameView":return "Game Controls";case "AnimatorControllerTool":return "Animator";case "AnimationWindow":return "Animation";case "PackageManagerWindow":return "Package Manager";}
    var full=type.FullName??"";if((full.StartsWith("VRC.",StringComparison.Ordinal)||full.StartsWith("VRCSDK",StringComparison.OrdinalIgnoreCase)||full.StartsWith("VRChat",StringComparison.OrdinalIgnoreCase)||((type.Assembly.GetName().Name??"").IndexOf("VRCSDK",StringComparison.OrdinalIgnoreCase)>=0)||type.Name.IndexOf("VRCSdkControlPanel",StringComparison.OrdinalIgnoreCase)>=0)&&typeof(UnityEditor.EditorWindow).IsAssignableFrom(type))return "VRChat SDK";return null;
   }

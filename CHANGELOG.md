@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.5.0 — Raven
+
+- Added Nevermore SDK by Ksyusha (Ксюша), scene avatar review, optional d4rkAvatarOptimizer setup and Windows local Build & Test integration.
+
 ## 0.4.0 — Midnight
 
 - In **Wallpaper Library**, click a dock on the layout map or drop a PNG, JPEG or GIF onto it. In two-column Project windows, select **Project folders** for a separate folder tree. The asset grid uses **Project**. Disable inheritance to edit a specific panel manually.
