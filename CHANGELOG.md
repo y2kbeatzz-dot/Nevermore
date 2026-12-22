@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.5.1 — Raven panel visibility
+
+- Moved Raven controls into a full-height child of the themed window. Only the parent receives the SDK backdrop. The official VRChat SDK panel keeps its own styling.
+
 ## 0.5.0 — Raven
 
 - Added Nevermore SDK by Ksyusha (Ксюша), scene avatar review, optional d4rkAvatarOptimizer setup and Windows local Build & Test integration.

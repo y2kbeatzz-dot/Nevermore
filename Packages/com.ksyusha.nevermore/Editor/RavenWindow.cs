@@ -81,7 +81,22 @@ namespace Nevermore
             EditorGUIUtility.PingObject(go);
         }
 
-        void OnGUI()
+        // Host the controls inside the themed root so the root always paints first.
+        public void CreateGUI()
+        {
+            var root = rootVisualElement;
+            root.Clear();
+            var controls = new UnityEngine.UIElements.IMGUIContainer(DrawRaven)
+            {
+                name = "nevermore-raven-controls"
+            };
+            controls.style.flexGrow = 1;
+            controls.style.flexShrink = 1;
+            controls.style.minHeight = 0;
+            root.Add(controls);
+        }
+
+        void DrawRaven()
         {
             var style = Workspace.For("VRChat SDK");
             var header = GUILayoutUtility.GetRect(1, 62, GUILayout.ExpandWidth(true));

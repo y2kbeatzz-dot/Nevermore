@@ -163,7 +163,7 @@ namespace Nevermore {
      if(kind=="Project")ProjectLabels.Bind(p);
      if(kind=="Inspector"||kind=="Package Manager"||kind=="VRChat SDK"||kind=="Animator"||kind=="Animation"||kind=="Hierarchy"||kind=="Project"||kind=="Console")
       attached+=BindToolkit(w,kind,b,p,now);
-     if(kind=="VRChat SDK")attached+=BindSdk(w,b,p);
+     if(kind=="VRChat SDK" && !(w is RavenWindow))attached+=BindSdk(w,b,p);
      if(attached>0&&fresh)w.Repaint();
      Reports.Add(kind+": "+attached+" backdrop target(s) • "+(p.wallLayout=="Auto Cut"?"Auto Cut":"Per panel")+(attached==0?" — no compatible visible background surface found.":""));
     }catch(Exception ex){Reports.Add(kind+": "+ex.GetType().Name+": "+ex.Message);}
@@ -206,6 +206,8 @@ namespace Nevermore {
    var root=w.rootVisualElement;if(root==null||root.panel==null)return 0;
    if(!Elements.ContainsKey(root))Elements.Add(root,new ElementBinding(root));
    Elements[root].Track(w);
+   // Raven owns its IMGUI child. Only paint the parent behind it.
+   if(w is RavenWindow)return BindElement(root,b,p,true);
    if(p.textSize>0)root.style.fontSize=Mathf.Clamp(p.textSize,9,24);
    if(p.boldLabels)root.style.unityFontStyleAndWeight=FontStyle.Bold;
    if(!string.IsNullOrEmpty(p.fontGuid)){
