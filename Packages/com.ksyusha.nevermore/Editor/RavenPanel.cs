@@ -121,7 +121,7 @@ namespace Nevermore
                 Repaint();
                 await Task.Delay(1200);
                 if (!this || !target || owner != RavenPublisher.Account(out _)) return "Check the account in Content Manager.";
-                var record = await RavenPublisher.Existing(id,owner,CancellationToken.None);
+                var record = await RavenPublisher.Existing(id,owner,System.Threading.CancellationToken.None);
                 if (!this || !target || target != avatar || id != RavenPublisher.Blueprint(target)) return "Target changed. Check Content Manager.";
                 var now = PlatformRevision(record,platform);
                 if (RavenPublisher.Pending(record))

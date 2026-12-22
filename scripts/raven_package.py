@@ -5,6 +5,12 @@ import hashlib
 import zipfile
 import re
 
+def check_threading(path, code):
+    # A syntax-only parse cannot detect the missing namespace that caused CS0103.
+    if re.search(r"(?<![\w.])CancellationToken\b", code) and not re.search(
+            r"(?m)^\s*using\s+System\.Threading\s*;", code):
+        raise ValueError(f"{path}: qualify CancellationToken or import System.Threading")
+
 def build_raven(package, output, base):
     name = "com.ksyusha.raven"
     version = base["version"]
@@ -27,11 +33,13 @@ def build_raven(package, output, base):
         path = "Editor/"+src.name
         if src.suffix == ".cs":
             code = src.read_text(encoding="utf-8")
+            check_threading(path, code)
             # Ship only standalone branches. The Nevermore assembly keeps theme integration.
             code = re.sub(r"(?ms)^#if !RAVEN_STANDALONE\n.*?^#endif\n",
                 lambda m: m.group().split("#else\n",1)[1].split("#endif")[0] if "#else\n" in m.group() else "", code)
             for token in ("Store.", "Workspace.", "MidnightTools.", "com.ksyusha.nevermore/", "RAVEN_STANDALONE"):
                 assert token not in code, (path,token)
+            check_threading(path, code)
             files[path] = code
         else:
             files[path] = src.read_bytes()
@@ -44,7 +52,7 @@ def build_raven(package, output, base):
             z.writestr(path,data)
     with zipfile.ZipFile(archive) as z:
         assert z.testzip() is None
-        for stem in ("RavenWindow","RavenSDK","RavenPublisher","RavenStudio"):
+        for stem in ("RavenWindow","RavenSDK","RavenPublisher","RavenStudio","RavenPanel"):
             assert "Editor/"+stem+".cs" in z.namelist()
         assert z.read("Editor/RavenBanner.jpg").startswith(b"\xff\xd8")
         assert b"com.ksyusha.raven/Editor/RavenBanner.jpg" in z.read("Editor/RavenWindow.cs")

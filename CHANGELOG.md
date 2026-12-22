@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.8.2 — Unity compilation fix
+
+- Fully qualify CancellationToken in RavenPanel's transfer verification code. Check both package variants for missing threading imports before publishing.
+
 ## 0.8.1 — On-demand builder
 
 - Start the SDK panel for builds and release Raven-created panels after the operation.
