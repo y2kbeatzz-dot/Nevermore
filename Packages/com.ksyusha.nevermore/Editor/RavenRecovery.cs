@@ -93,7 +93,7 @@ namespace Nevermore
                 status = resumeStep;
                 fraction = 0;
                 submitted = true;
-                await RavenPublisher.Update("UpdateAvatarBundle", id, data, file, png, (step, amount) =>
+                await RavenPublisher.FinishPending(id, data, file, png, (step, amount) =>
                 {
                     if (!string.IsNullOrWhiteSpace(step)) resumeStep = Clean(step);
                     fraction = Mathf.Clamp01(amount > 1 ? amount / 100f : amount);

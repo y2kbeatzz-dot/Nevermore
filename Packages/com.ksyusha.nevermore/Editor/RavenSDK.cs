@@ -94,6 +94,13 @@ namespace Nevermore
             return (bool)getBuilder.MakeGenericMethod(contract).Invoke(null, args) ? args[0] : null;
         }
 
+        // Some SDK versions retain a registered builder after closing the panel.
+        static bool BuilderAvailable(bool world)
+        {
+            try { return TryBuilder(world) != null; }
+            catch (TargetInvocationException) when (!CurrentPanel()) { return false; }
+        }
+
         internal static object Builder(bool world = false) => TryBuilder(world) ??
             throw new InvalidOperationException("Builder unavailable. Reconnect VRChat and retry.");
 
@@ -111,7 +118,7 @@ namespace Nevermore
             {
                 try { id = RavenPublisher.Account(out name); }
                 catch (InvalidOperationException e) { return new Connection(State.SignedOut, e.Message); }
-                if (!CurrentPanel() || TryBuilder(world) == null)
+                if (!BuilderAvailable(world))
                     return new Connection(State.PanelClosed, "Signed in. Raven starts the builder on demand.", name, id);
                 if (!world && RavenPublisher.UploadMethod(api) == null)
                     return new Connection(State.Incompatible, "This SDK has no compatible avatar upload method. Update the Avatars package.", name, id);

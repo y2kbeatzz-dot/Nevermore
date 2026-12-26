@@ -144,8 +144,34 @@ namespace Nevermore
                 .FirstOrDefault();
         }
 
+        // 3.11 reserves an ID before build. Finish that record with its existing ID.
+        // Matches the public six-argument call in VRCSdkControlPanelAvatarBuilder.Upload.
+        static MethodInfo FinishMethod(Type record)
+        {
+            var signature = new[] { typeof(string), record, typeof(string), typeof(string),
+                typeof(Action<string,float>), typeof(CancellationToken) };
+            var method = Require(Api + "VRCApi").GetMethod("CreateNewAvatar",
+                BindingFlags.Public | BindingFlags.Static, null, signature, null);
+            return method != null && typeof(Task).IsAssignableFrom(method.ReturnType) ? method : null;
+        }
+
         internal static bool SupportsPendingTransfer(object data) =>
-            UpdateMethod("UpdateAvatarBundle",data.GetType(),true) != null;
+            FinishMethod(data.GetType()) != null || UpdateMethod("UpdateAvatarBundle",data.GetType(),true) != null;
+
+        internal static async Task FinishPending(string id, object data, string bundle, string png,
+            Action<string,float> progress)
+        {
+            if (string.IsNullOrWhiteSpace(id) || (string)Read(data,"ID") != id || !Pending(data))
+                throw new InvalidOperationException("Check the reserved ID again before sending.");
+            var finish = FinishMethod(data.GetType());
+            if (finish == null)
+            {
+                await Update("UpdateAvatarBundle",id,data,bundle,png,progress);
+                return;
+            }
+            // Never fall through to a second transfer after a write.
+            await (Task)finish.Invoke(null, new object[] { id,data,bundle,png,progress,CancellationToken.None });
+        }
 
         internal static async Task Update(string operation, string id, object data, string bundle, string thumbnail,
             Action<string,float> progress = null)
@@ -185,19 +211,26 @@ namespace Nevermore
             var events = types.SelectMany(t => t.GetEvents()).Where(e => e.EventHandlerType == typeof(EventHandler<string>)).ToArray();
             var build = events.FirstOrDefault(e => e.Name == "OnSdkBuildProgress");
             var success = events.FirstOrDefault(e => e.Name == "OnSdkBuildSuccess");
+            var uploaded = events.FirstOrDefault(e => e.Name == "OnSdkUploadSuccess");
+            string confirmedId = null;
+            EventHandler<string> confirm = (_, id) => confirmedId = id;
             var failed = events.FirstOrDefault(e => e.Name == "OnSdkUploadError");
             var invalid = events.FirstOrDefault(e => e.Name == "OnSdkBuildError");
             try
             {
+                uploaded?.AddEventHandler(builder, confirm);
                 evt?.AddEventHandler(builder, progress);
                 success?.AddEventHandler(builder, built);
                 build?.AddEventHandler(builder, buildProgress);
                 invalid?.AddEventHandler(builder, error);
                 failed?.AddEventHandler(builder, error);
                 await (Task)method.Invoke(builder, args);
+                if (uploaded != null && (string.IsNullOrEmpty(confirmedId) || confirmedId != Blueprint(target)))
+                    throw new InvalidOperationException("SDK did not confirm this blueprint. Check dry run and upload status before retrying.");
             }
             finally
             {
+                uploaded?.RemoveEventHandler(builder, confirm);
                 evt?.RemoveEventHandler(builder, progress);
                 success?.RemoveEventHandler(builder, built);
                 build?.RemoveEventHandler(builder, buildProgress);

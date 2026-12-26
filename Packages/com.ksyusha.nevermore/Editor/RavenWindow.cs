@@ -438,15 +438,16 @@ namespace Nevermore
         static string StageThumbnail(Texture2D source)
         {
             if (!source) throw new InvalidOperationException("Choose a thumbnail.");
-            float scale = Mathf.Min(1f, 800f / source.width, 600f / source.height);
-            int w = Mathf.Max(1, Mathf.RoundToInt(source.width * scale));
-            int h = Mathf.Max(1, Mathf.RoundToInt(source.height * scale));
+            const int w = 800, h = 600;
+            float aspect = (float)source.width / source.height;
+            float frame = (float)w / h;
+            var crop = new Vector2(Mathf.Min(1f, frame / aspect), Mathf.Min(1f, aspect / frame));
             var previous = RenderTexture.active;
             var rt = RenderTexture.GetTemporary(w,h,0,RenderTextureFormat.ARGB32,RenderTextureReadWrite.sRGB);
             Texture2D copy = null;
             try
             {
-                Graphics.Blit(source,rt);
+                Graphics.Blit(source,rt,crop,(Vector2.one - crop) * .5f);
                 RenderTexture.active = rt;
                 copy = new Texture2D(w,h,TextureFormat.RGBA32,false);
                 copy.ReadPixels(new Rect(0,0,w,h),0,0);
@@ -612,8 +613,8 @@ namespace Nevermore
                     throw new Exception("Platform or account changed. Review again.");
                 var summary = RavenPublisher.Summary(data);
                 var message = display + "  /  " + platform + "\nScene object: " + target.name + "\n" + summary +
-                    (creating ? "\nNew private avatar\nThumbnail: " + System.IO.Path.GetFileName(imagePath) :
-                    resume ? "\nFinish reserved avatar " + id + "\nThumbnail: " + System.IO.Path.GetFileName(imagePath) :
+                    (creating ? "\nNew private avatar\nThumbnail (800 × 600 center crop): " + System.IO.Path.GetFileName(imagePath) :
+                    resume ? "\nFinish reserved avatar " + id + "\nThumbnail (800 × 600 center crop): " + System.IO.Path.GetFileName(imagePath) :
                     "\nReplace this platform build for\n" + id + "\nListing details will be retained.");
                 if (!EditorUtility.DisplayDialog("Confirm VRChat upload", message, creating || resume ? "Build & upload" : "Build & replace", "Cancel"))
                 { status = "Upload canceled."; return; }
@@ -644,6 +645,7 @@ namespace Nevermore
                     var digest = Digest(builtPath);
                     stage = "Preparing reserved upload";
                     Application.logMessageReceived += ObserveTransport;
+                    ReleasePanel();
                     await SendPending(target,account,id,platform,builtPath,digest,path);
                     return;
                 }
@@ -751,7 +753,7 @@ namespace Nevermore
         {
             ConnectionBar();
             if (failureDetail.Length > 0 && ActionRow("Copy last upload error"))
-                EditorGUIUtility.systemCopyBuffer = "Raven 0.8.3 · Unity " + Application.unityVersion + "\n" + failureDetail;
+                EditorGUIUtility.systemCopyBuffer = "Raven 0.8.4-beta.1 · Unity " + Application.unityVersion + "\n" + failureDetail;
             if (page == 3) { WorldPage(); return; }
             if (page == 4) { ContentPage(); return; }
             if (avatarType == null) { Note("Open an Avatars project to use this tab."); return; }
