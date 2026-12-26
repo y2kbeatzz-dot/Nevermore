@@ -5,7 +5,7 @@ namespace Nevermore {
  // Unity discovers these static MenuItem declarations after a successful script reload.
  // Keep registration separate from styling initialization so disabled themes never hide the menu.
  public static class MenuCommands {
-  internal const string Version = "0.8.4-beta.1";
+  internal const string Version = "0.8.4-beta.2";
 
   [MenuItem("Nevermore/Theme Studio", false, 0)]
   public static void OpenStudio() => Studio.OpenPage("Dashboard");

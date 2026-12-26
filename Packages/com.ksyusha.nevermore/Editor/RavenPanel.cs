@@ -128,7 +128,7 @@ namespace Nevermore
                 {
                     draftId = pendingId = id;
                     pendingOwner = owner;
-                    return "ID reserved. Keep it attached and choose Repair pending upload after reviewing the thumbnail.";
+                    return "ID reserved. Keep it attached and choose Finish upload after reviewing the thumbnail.";
                 }
                 pendingId = null;
                 if (first || (prior.Length > 0 && now.Length > 0 && now != prior))

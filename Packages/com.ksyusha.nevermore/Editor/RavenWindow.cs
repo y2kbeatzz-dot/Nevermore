@@ -390,14 +390,21 @@ namespace Nevermore
         }
 
         string pendingId, pendingOwner;
-        bool checkingRecord;
+        bool checkingRecord, showAdvanced;
+        string inspectedKey, verifiedKey, verifiedListing;
+        string RecordKey(string id) => avatar.GetInstanceID() + "/" + session.AccountId + "/" + id;
+
         string failureDetail = "";
 
         async void InspectRecord(string id)
         {
             if (checkingRecord || testing || publishing) return;
             checkingRecord = true;
+            string key = inspectedKey = RecordKey(id);
+            verifiedKey = null;
+            rights = false;
             var target = avatar;
+            var previousStatus = status;
             status = "Checking linked record…";
             try
             {
@@ -406,10 +413,13 @@ namespace Nevermore
                 if (!this || !target || avatar != target || id != RavenPublisher.Blueprint(target) ||
                     RavenPublisher.Account(out _) != owner) return;
                 rights = false;
+                if (key != RecordKey(id) || owner != session.AccountId) return;
+                verifiedListing = RavenPublisher.Summary(record);
+                verifiedKey = key;
                 pendingId = RavenPublisher.Pending(record) ? id : null;
                 pendingOwner = owner;
                 status = pendingId != null ? "Unfinished upload. Choose a thumbnail and review again." :
-                    "Linked record found · " + RavenPublisher.Summary(record) + ". Check Content Manager before replacing it.";
+                    (previousStatus.StartsWith("SDK upload completed") || previousStatus.StartsWith("Upload not confirmed") ? previousStatus : "");
             }
             catch (Exception ex) { status = "Could not verify the record. " + Clean(ex.GetBaseException().Message); }
             finally { checkingRecord = false; if (this) Repaint(); }
@@ -473,6 +483,7 @@ namespace Nevermore
             catch (Exception ex) { EditorGUILayout.HelpBox(ex.Message, MessageType.Error); return; }
             if (draftTarget == avatar && draftId != id)
             {
+                inspectedKey = verifiedKey = null;
                 // A failed first transfer may leave a reserved ID. Keep the draft until verification.
                 draftId = id;
                 pendingId = null;
@@ -482,6 +493,8 @@ namespace Nevermore
             {
                 expanded = false;
                 pendingId = null;
+                inspectedKey = verifiedKey = null;
+                showAdvanced = false;
                 draftTarget = avatar;
                 draftId = id;
                 titleText = avatar.name;
@@ -500,26 +513,48 @@ namespace Nevermore
             if (create) NewListing();
             else
             {
-                Note(id);
-                using (new EditorGUI.DisabledScope(!Connected || checkingRecord))
-                    if (ActionRow(checkingRecord ? "Checking…" : "Check upload status")) InspectRecord(id);
+                string key = RecordKey(id);
+                if (Connected && !checkingRecord && !publishing && !testing && !busy && inspectedKey != key)
+                {
+                    inspectedKey = key;
+                    EditorApplication.delayCall += () =>
+                    {
+                        if (!this || !avatar || !Connected || key != RecordKey(id) || draftId != id ||
+                            publishing || testing || busy || checkingRecord)
+                        {
+                            if (this && inspectedKey == key) inspectedKey = null;
+                            return;
+                        }
+                        InspectRecord(id);
+                    };
+                }
+                if (verifiedKey != key)
+                {
+                    if (Connected && !checkingRecord && ActionRow("Retry ownership check")) InspectRecord(id);
+                    return;
+                }
+                Note(verifiedListing + "  ·  " + id);
                 if (resume)
                 {
                     Note(preview ? "Thumbnail ready. Raven will rebuild for this reserved ID." : "Select a thumbnail to finish the reserved avatar.");
                     if (ActionRow(preview ? "Change thumbnail" : "Choose thumbnail")) ChooseImage();
                 }
-                if (!resume)
+                if (ActionRow(showAdvanced ? "Hide recovery tools" : "Recovery tools")) showAdvanced = !showAdvanced;
+                if (showAdvanced && ActionRow("Refresh status")) InspectRecord(id);
+                if (showAdvanced && !resume)
                 {
                     using (new EditorGUI.DisabledScope(!Connected || checkingRecord || reason.Length > 0))
                         if (ActionRow("Prepare separate upload")) PrepareTransfer();
                     Note("Build locally before confirming a separate transfer.");
                 }
-                if (ActionRow("Copy blueprint ID")) EditorGUIUtility.systemCopyBuffer = id;
-                if (!resume) Note("Existing visibility, tags and thumbnail will be kept. Review them in the SDK first.");
+                if (showAdvanced && ActionRow("Copy blueprint ID")) EditorGUIUtility.systemCopyBuffer = id;
+                if (!resume) Note("Existing visibility, tags and thumbnail will be kept. Only this platform build will be replaced.");
             }
             GUILayout.Space(6);
+            if (Connected) Note("Upload to " + session.DisplayName + "  ·  " + platform + "  ·  " + avatar.name);
+            if (Connected && (create || resume)) Note("Thumbnail will be center cropped to 800 × 600.");
             rights = Check("I have upload rights and reviewed the warnings.", rights);
-            if (!resume && failedTarget && failedTarget == avatar && id == failedId && failedOwner == session.AccountId &&
+            if (showAdvanced && !resume && failedTarget && failedTarget == avatar && id == failedId && failedOwner == session.AccountId &&
                 platform == failedPlatform && System.IO.File.Exists(failedBundle))
             {
                 Note(prepared ? "Verified build ready. Later scene edits are excluded." : "Check Content Manager before resending the previous build. This skips rebuilding.");
@@ -534,23 +569,24 @@ namespace Nevermore
                 EditorApplication.isPlayingOrWillChangePlaymode || EditorApplication.isCompiling ||
                 (create && (!preview || string.IsNullOrWhiteSpace(titleText)))))
             {
-                bool send = ActionRow(create ? "Review private upload" : resume ? "Repair pending upload" : "Review avatar update", true);
+                bool send = ActionRow(create ? "Upload private avatar" : resume ? "Finish upload" : "Replace platform build", true);
                 if (send)
                 {
                     GUI.FocusControl(null);
                     var requested = avatar;
                     var requestedId = id;
+                    var requestedOwner = session.AccountId;
                     EditorApplication.delayCall += () =>
                     {
                         if (this && avatar == requested && draftId == requestedId &&
-                            platform == EditorUserBuildSettings.activeBuildTarget) Upload();
+                            platform == EditorUserBuildSettings.activeBuildTarget) Upload(requestedOwner);
                     };
                 }
             }
-            if (Connected) Note(resume ? "Rebuild, verify and send once. Your blueprint stays attached." : "Raven starts the builder automatically. Confirm the destination before publishing.");
+            if (Connected) Note(resume ? "Rebuild, verify and send once. Your blueprint stays attached." : "Raven builds and sends the avatar automatically.");
         }
 
-        async void Upload()
+        async void Upload(string requestedOwner)
         {
             if (!this || publishing || testing || checkingRecord || !rights || !avatar || avatar != draftTarget ||
                 Root(avatar) != avatar || !avatar.activeInHierarchy || EditorApplication.isPlayingOrWillChangePlaymode) return;
@@ -574,12 +610,16 @@ namespace Nevermore
             {
                 var reason = RavenSDK.CheckTarget(target);
                 if (reason.Length != 0) throw new InvalidOperationException(reason);
+                if (requestedOwner != RavenPublisher.Account(out _))
+                    throw new Exception("Account changed. Review the destination again.");
                 await AcquireBuilder(false);
                 if (!this || !target || avatar != target || platform != EditorUserBuildSettings.activeBuildTarget)
                     throw new Exception("Target changed while connecting.");
                 var current = RavenSDK.GetConnection();
                 if (!current.Ready || current.AccountId != session.AccountId) throw new Exception("Reconnect VRChat and review again.");
-                var account = RavenPublisher.Account(out var display);
+                var account = RavenPublisher.Account(out _);
+                if (string.IsNullOrEmpty(requestedOwner) || requestedOwner != account)
+                    throw new Exception("Signed-in account changed. Review the destination again.");
                 transferOwner = account;
                 if (RavenPublisher.Blueprint(target) != id) throw new Exception("Blueprint changed. Review the target again.");
                 object data;
@@ -612,12 +652,11 @@ namespace Nevermore
                 if (platform != EditorUserBuildSettings.activeBuildTarget || account != RavenPublisher.Account(out _))
                     throw new Exception("Platform or account changed. Review again.");
                 var summary = RavenPublisher.Summary(data);
-                var message = display + "  /  " + platform + "\nScene object: " + target.name + "\n" + summary +
-                    (creating ? "\nNew private avatar\nThumbnail (800 × 600 center crop): " + System.IO.Path.GetFileName(imagePath) :
-                    resume ? "\nFinish reserved avatar " + id + "\nThumbnail (800 × 600 center crop): " + System.IO.Path.GetFileName(imagePath) :
-                    "\nReplace this platform build for\n" + id + "\nListing details will be retained.");
-                if (!EditorUtility.DisplayDialog("Confirm VRChat upload", message, creating || resume ? "Build & upload" : "Build & replace", "Cancel"))
-                { status = "Upload canceled."; return; }
+                if (!creating && (verifiedKey != RecordKey(id) || verifiedListing != summary))
+                {
+                    inspectedKey = verifiedKey = null;
+                    throw new Exception("Listing changed. Review the updated destination.");
+                }
                 if (!target || avatar != target || !target.activeInHierarchy || Root(target) != target ||
                     EditorApplication.isPlayingOrWillChangePlaymode || EditorApplication.isCompiling ||
                     platform != EditorUserBuildSettings.activeBuildTarget || RavenPublisher.Blueprint(target) != id ||
@@ -649,6 +688,18 @@ namespace Nevermore
                     await SendPending(target,account,id,platform,builtPath,digest,path);
                     return;
                 }
+                if (creating)
+                {
+                    var manager = RavenPublisher.Find("VRC.Core.PipelineManager");
+                    if (!target.GetComponent(manager))
+                    {
+                        if (target.GetComponentsInChildren(manager,true).Length != 0)
+                            throw new Exception("A child has a Pipeline Manager. Check the avatar hierarchy.");
+                        Undo.AddComponent(target,manager);
+                    }
+                    if (RavenPublisher.Blueprint(target) != "" || requestedOwner != RavenPublisher.Account(out _))
+                        throw new Exception("Destination changed during setup. Review again.");
+                }
                 stage = "SDK validation and build";
                 status = stage + "…";
                 Repaint();
@@ -666,6 +717,9 @@ namespace Nevermore
                     if (this) Repaint();
                 }, (sender, error) => sdkError = Clean(error), (sender, file) => builtPath = file);
                 if (!string.IsNullOrWhiteSpace(sdkError)) throw new Exception(sdkError);
+                if (requestedOwner != RavenPublisher.Account(out _))
+                    throw new Exception("Session changed during upload. Check the original account before retrying.");
+                inspectedKey = verifiedKey = null;
                 pendingId = null;
                 lastUpload = DateTime.Now.ToShortTimeString() + "   ·   " + summary + "   ·   " + platform;
                 status = "SDK upload completed. Save the scene to retain the blueprint ID.";
@@ -753,7 +807,7 @@ namespace Nevermore
         {
             ConnectionBar();
             if (failureDetail.Length > 0 && ActionRow("Copy last upload error"))
-                EditorGUIUtility.systemCopyBuffer = "Raven 0.8.4-beta.1 · Unity " + Application.unityVersion + "\n" + failureDetail;
+                EditorGUIUtility.systemCopyBuffer = "Raven 0.8.4-beta.2 · Unity " + Application.unityVersion + "\n" + failureDetail;
             if (page == 3) { WorldPage(); return; }
             if (page == 4) { ContentPage(); return; }
             if (avatarType == null) { Note("Open an Avatars project to use this tab."); return; }
@@ -910,6 +964,12 @@ namespace Nevermore
             var platform = EditorUserBuildSettings.activeBuildTarget;
             bool changed = before.Status != session.Status || before.AccountId != session.AccountId ||
                 before.DisplayName != session.DisplayName || before.Detail != session.Detail || platform != observedTarget;
+            if (before.AccountId != session.AccountId)
+            {
+                inspectedKey = verifiedKey = pendingId = pendingOwner = null;
+                failedTarget = null;
+                showAdvanced = false;
+            }
             if (changed) { rights = false; observedTarget = platform; Repaint(); }
             if (!connecting) return;
             if (session.Ready)
@@ -938,11 +998,11 @@ namespace Nevermore
             var line = new Rect(r.x+26,r.y+3,r.width-132,17);
             Caption(line,string.IsNullOrEmpty(session.DisplayName) ? "VRChat" : session.DisplayName,Paper,12,true);
             line.y += 15;
-            Caption(line,Connected ? session.Ready ? "Builder ready" : "Ready on demand" : connecting ? "Waiting for VRChat" :
+            Caption(line,Connected ? "Signed in" : connecting ? "Waiting for VRChat" :
                 session.Status == RavenSDK.State.SignedOut ? "Signed out" :
                 session.Status == RavenSDK.State.PanelClosed ? "Builder starting" : "Setup needed",color,10);
-            string action = Connected ? "SDK panel" : connecting ? "Stop waiting" :
-                session.Status == RavenSDK.State.Missing ? "Setup guide" : "Connect";
+            string action = Connected ? "Account" : connecting ? "Stop waiting" :
+                session.Status == RavenSDK.State.Missing ? "Setup guide" : "Sign in";
             if (Press(new Rect(r.xMax-98,r.y+6,92,27),action))
             {
                 if (Connected) OpenSdk();
