@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.8.4 — Upload from Raven
+
+In ALCOM, update Nevermore if you use its themes, or update Raven SDK if you use the standalone tools. Install only one. Open Raven SDK → Avatar Studio and check the signed-in account and platform. Raven checks linked avatar ownership automatically. Choose Upload private avatar, Finish upload or Replace platform build as appropriate. Recovery tools are optional.
+
+VRChat packages are still required. Sign-in and agreement prompts may appear. Live uploads have not been verified in Unity. Check Content Manager before retrying an interrupted upload.
+
+
 ## 0.8.3 — Pending avatar recovery
 
 - Route pending IDs through a fresh SDK build, size checks, verified temporary bundle and PNG, and one confirmed file transfer. Recheck the remote platform after transfer, including ambiguous errors.

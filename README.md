@@ -1,5 +1,12 @@
 # Nevermore — Make Unity Yours
 
+## 0.8.4 — Upload from Raven
+
+In ALCOM, update Nevermore if you use its themes, or update Raven SDK if you use the standalone tools. Install only one. Open Raven SDK → Avatar Studio and check the signed-in account and platform. Raven checks linked avatar ownership automatically. Choose Upload private avatar, Finish upload or Replace platform build as appropriate. Recovery tools are optional.
+
+VRChat packages are still required. Sign-in and agreement prompts may appear. Live uploads have not been verified in Unity. Check Content Manager before retrying an interrupted upload.
+
+
 Free, original Gothic / emo customization for actual Unity Editor workspaces. Created by **Ksyusha (Ксюша)**.
 
 [Website](https://y2kbeatzz-dot.github.io/Nevermore/) · [Interactive panel preview](https://y2kbeatzz-dot.github.io/Nevermore/#preview) · [Try Winter Eclipse](https://y2kbeatzz-dot.github.io/Nevermore/?theme=winter#preview) · [Releases](https://github.com/y2kbeatzz-dot/Nevermore/releases)

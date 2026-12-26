@@ -807,7 +807,7 @@ namespace Nevermore
         {
             ConnectionBar();
             if (failureDetail.Length > 0 && ActionRow("Copy last upload error"))
-                EditorGUIUtility.systemCopyBuffer = "Raven 0.8.4-beta.2 · Unity " + Application.unityVersion + "\n" + failureDetail;
+                EditorGUIUtility.systemCopyBuffer = "Raven 0.8.4 · Unity " + Application.unityVersion + "\n" + failureDetail;
             if (page == 3) { WorldPage(); return; }
             if (page == 4) { ContentPage(); return; }
             if (avatarType == null) { Note("Open an Avatars project to use this tab."); return; }
