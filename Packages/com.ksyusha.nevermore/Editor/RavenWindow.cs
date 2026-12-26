@@ -476,6 +476,82 @@ namespace Nevermore
             }
         }
 
+        static readonly System.Reflection.PropertyInfo legacyNormals = typeof(ModelImporter).GetProperty(
+            "legacyComputeAllNormalsFromSmoothingGroupsWhenMeshHasBlendShapes",
+            System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic);
+
+        static bool NeedsLegacy(ModelImporter model) =>
+            legacyNormals != null && model.importBlendShapeNormals == ModelImporterNormals.Calculate &&
+            !(bool)legacyNormals.GetValue(model);
+
+        static List<string> MeshIssues(GameObject root)
+        {
+            var paths = root.GetComponentsInChildren<SkinnedMeshRenderer>(true).Select(x => x.sharedMesh)
+                .Concat(root.GetComponentsInChildren<MeshFilter>(true).Select(x => x.sharedMesh))
+                .Where(x => x && AssetDatabase.Contains(x)).Select(x => AssetDatabase.GetAssetPath(x)).Distinct();
+            return paths.Where(path => AssetImporter.GetAtPath(path) is ModelImporter model &&
+                (!model.isReadable || NeedsLegacy(model))).OrderBy(x => x).ToList();
+        }
+
+        void RepairMeshes(GameObject target)
+        {
+            if (!this || !target || target != avatar || busy || publishing || testing || checkingRecord ||
+                EditorApplication.isPlayingOrWillChangePlaymode || EditorApplication.isCompiling) return;
+            try
+            {
+                var paths = MeshIssues(target);
+                if (paths.Count == 0)
+                {
+                    status = legacyNormals == null ? "Legacy normals check unavailable. Inspect the model import settings." :
+                        "No Read/Write or legacy normal fixes found on this avatar.";
+                    return;
+                }
+                if (!EditorUtility.DisplayDialog("Fix mesh imports for " + target.name,
+                    "Enable Read/Write where disabled and Legacy Blend Shape Normals where normals are calculated. Reimporting affects every use of these files. Package files are skipped.\n\n" +
+                    string.Join("\n",paths), "Fix and reimport", "Cancel")) return;
+                busy = true;
+                rights = false;
+                failedTarget = null;
+                prepared = false;
+                int count = 0;
+                foreach (string path in paths)
+                {
+                    if (!path.StartsWith("Assets/",StringComparison.Ordinal) || !AssetDatabase.IsOpenForEdit(path + ".meta")) continue;
+                    var model = AssetImporter.GetAtPath(path) as ModelImporter;
+                    if (!model) continue;
+                    if (NeedsLegacy(model)) legacyNormals.SetValue(model,true);
+                    if (!model.isReadable) model.isReadable = true;
+                    model.SaveAndReimport();
+                    count++;
+                }
+                if (!target) { status = "Reselect the avatar after reimport."; return; }
+                var remaining = MeshIssues(target);
+                status = "Reimported " + count + " model(s). " + (remaining.Count > 0 ?
+                    "Check locked or package assets:\n" + string.Join("\n",remaining) :
+                    legacyNormals == null ? "Check legacy normals manually." :
+                    "Both mesh checks passed. Review the avatar and publish again.");
+                if (remaining.Count == 0 && legacyNormals != null) failureDetail = "";
+            }
+            catch (Exception e) { status = "Mesh repair stopped. " + Clean(e.GetBaseException().Message); }
+            finally { busy = false; if (this) Repaint(); }
+        }
+
+        readonly List<string> validationLines = new List<string>();
+        int validationFrame = -1;
+        void ObserveValidation(string message, string trace, LogType level)
+        {
+            if (level != LogType.Error || string.IsNullOrEmpty(message)) return;
+            if (message.StartsWith("Encountered the following validation issues during build",StringComparison.Ordinal))
+            {
+                validationFrame = Time.frameCount;
+                return;
+            }
+            if (validationFrame != Time.frameCount || validationLines.Count >= 12 ||
+                (trace ?? "").IndexOf("AvatarValidation",StringComparison.OrdinalIgnoreCase) < 0) return;
+            string line = Clean(message);
+            if (!validationLines.Contains(line)) validationLines.Add(line);
+        }
+
         void PublishPage()
         {
             string id;
@@ -605,6 +681,9 @@ namespace Nevermore
             publishing = true;
             fraction = 0;
             rights = false;
+            validationLines.Clear();
+            validationFrame = -1;
+            Application.logMessageReceived += ObserveValidation;
             status = "Checking account and blueprint…";
             try
             {
@@ -735,12 +814,19 @@ namespace Nevermore
                     outcome = await VerifyTransfer(target,transferOwner,id,platform,priorRevision,creating || resume);
                 }
                 failureDetail = Explain(e, sdkError, stage + (transferStep.Length > 0 ? " · " + transferStep : ""));
+                if (failureDetail.IndexOf("validation failed",StringComparison.OrdinalIgnoreCase) >= 0)
+                {
+                    if (validationLines.Count > 0) failureDetail += "\n" + string.Join("\n",validationLines);
+                    else failureDetail += "\nSee the red Console entries under validation issues during build.";
+                    failureDetail += "\nFor Read/Write or Legacy Blendshape Normals, choose Fix mesh imports.";
+                }
                 if (transferHint.Length == 0) transferHint = Classify(failureDetail);
                 failureDetail += (transferHint.Length == 0 ? "" : "\n" + transferHint) + (outcome.Length == 0 ? "" : "\n" + outcome);
                 status = "Upload not confirmed. " + failureDetail;
             }
             finally
             {
+                Application.logMessageReceived -= ObserveValidation;
                 Application.logMessageReceived -= ObserveTransport;
                 ReleasePanel();
                 if (path != null)
@@ -807,7 +893,7 @@ namespace Nevermore
         {
             ConnectionBar();
             if (failureDetail.Length > 0 && ActionRow("Copy last upload error"))
-                EditorGUIUtility.systemCopyBuffer = "Raven 0.8.4 · Unity " + Application.unityVersion + "\n" + failureDetail;
+                EditorGUIUtility.systemCopyBuffer = "Raven 0.8.5 · Unity " + Application.unityVersion + "\n" + failureDetail;
             if (page == 3) { WorldPage(); return; }
             if (page == 4) { ContentPage(); return; }
             if (avatarType == null) { Note("Open an Avatars project to use this tab."); return; }
@@ -818,6 +904,11 @@ namespace Nevermore
                 Note("Choose a scene avatar above or drag an avatar from the Hierarchy.");
                 if (page == 2 && optimizerType == null) InstallHelp();
                 return;
+            }
+            if ((page == 0 || page == 1) && ActionRow("Fix mesh imports"))
+            {
+                var selected = avatar;
+                EditorApplication.delayCall += () => RepairMeshes(selected);
             }
             if (page == 0) { PublishPage(); return; }
             if (page == 2)
